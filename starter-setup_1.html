@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Starter AI Setup - NERDS PC</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Open Sans', Arial, sans-serif; color: #e6e6e6; line-height: 1.7; background: #0e0e10; }
+  .container { max-width: 900px; margin: 0 auto; padding: 20px 24px 40px; }
+  p { font-size: 17px; margin-bottom: 16px; }
+  .section-heading {
+    font-family: 'Oswald', sans-serif; font-size: 28px; font-weight: 400;
+    text-transform: uppercase; color: #fff; margin: 40px 0 20px;
+    padding-bottom: 8px; border-bottom: 3px solid #e53935;
+  }
+  .step-card {
+    background: #17181b; padding: 20px 24px; margin-bottom: 16px;
+    border-radius: 0 8px 8px 0;
+  }
+  .step-card h3 { font-size: 18px; font-weight: 700; margin-bottom: 8px; color: #fff; }
+  .step-card p { font-size: 15px; margin: 0; color: #cfcfcf; }
+  .step-1 { border-left: 4px solid #2E86C1; }
+  .step-2 { border-left: 4px solid #27AE60; }
+  .step-3 { border-left: 4px solid #E67E22; }
+  .step-4 { border-left: 4px solid #8E44AD; }
+  .deploy-card {
+    background: #17181b; border: 1px solid #2a2c31; border-radius: 8px;
+    padding: 20px 24px; margin-bottom: 12px;
+  }
+  .deploy-card h3 { font-size: 16px; font-weight: 700; color: #8fcdf0; margin-bottom: 6px; }
+  .deploy-card p { font-size: 15px; margin: 0; color: #cfcfcf; }
+  .price-block {
+    background: #1a2332; border-radius: 8px; padding: 24px;
+    margin-bottom: 20px; text-align: center;
+  }
+  .price-block .price { font-size: 32px; font-weight: 700; color: #fff; margin-bottom: 8px; }
+  .price-block .note { font-size: 15px; color: #aaa; }
+  .cta-box {
+    text-align: center; padding: 24px; background: #17181b;
+    border-radius: 8px; border: 1px solid #2a2c31; margin-top: 32px;
+  }
+  .cta-box h3 { font-size: 20px; font-weight: 700; color: #fff; margin-bottom: 8px; }
+  .cta-box p { font-size: 15px; color: #a8a8a8; margin-bottom: 16px; }
+  .cta-btn {
+    display: inline-block; background: #e53935; color: #fff;
+    padding: 12px 32px; border-radius: 4px; font-size: 16px;
+    font-weight: 700; text-decoration: none;
+  }
+  .cta-btn:hover { background: #c62f2c; }
+
+  .ai-nav { margin-top: 40px; padding-top: 28px; border-top: 1px solid #2a2c31; }
+  .ai-nav-title { font-family: 'Oswald', sans-serif; text-transform: uppercase; letter-spacing: 1px; font-size: 18px; color: #fff; margin-bottom: 14px; }
+  .ai-nav-links { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+  .ai-nav-links a { display: inline-block; background: #17181b; border: 1px solid #2a2c31; color: #e6e6e6; padding: 8px 16px; border-radius: 6px; font-size: 14px; font-weight: 600; text-decoration: none; transition: border-color .15s, transform .15s; }
+  .ai-nav-links a:hover { border-color: #e53935; transform: translateY(-2px); }
+  .ai-nav-back { display: flex; flex-wrap: wrap; gap: 10px; }
+  .ai-nav-back a { display: inline-block; padding: 8px 16px; border-radius: 6px; font-size: 14px; font-weight: 700; text-decoration: none; }
+  .ai-nav-back a.primary { background: #e53935; color: #fff; }
+  .ai-nav-back a.primary:hover { background: #c62f2c; }
+  .ai-nav-back a.ghost { background: transparent; border: 1px solid #2a2c31; color: #cfcfcf; }
+  .ai-nav-back a.ghost:hover { border-color: #8fcdf0; color: #fff; }
+
+/* ===== NAV ===== */
+.nav{background:#111;border-bottom:1px solid #2a2a2a;border-bottom:1px solid var(--line,#2a2a2a);position:sticky;top:0;z-index:100}
+.nav-inner{max-width:1180px;margin:0 auto;padding:0 22px;display:flex;align-items:center;justify-content:space-between;height:54px}
+.nav-brand{font-family:'Oswald',sans-serif;font-weight:700;font-size:22px;text-transform:uppercase;letter-spacing:2px;color:#fff;text-decoration:none}
+.nav-brand span{color:#e53935;color:var(--red,#e53935)}
+.nav-links{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.nav-links a{font-family:'Oswald',sans-serif;font-size:13px;font-weight:500;text-transform:uppercase;letter-spacing:.8px;color:#9a9a9a;text-decoration:none;padding:6px 10px;border-radius:6px;transition:color .15s,background .15s;white-space:nowrap}
+.nav-links a:hover,.nav-links a.active{color:#fff;background:rgba(229,57,53,.15)}
+.nav-links a.active{color:#e53935;color:var(--red,#e53935)}
+.nav-toggle{display:none;background:none;border:none;color:#fff;font-size:24px;cursor:pointer;padding:6px}
+@media(max-width:768px){
+.nav-links{display:none;position:absolute;top:54px;left:0;right:0;background:#111;border-bottom:1px solid #2a2a2a;border-bottom:1px solid var(--line,#2a2a2a);flex-direction:column;padding:12px 22px;gap:2px}
+.nav-links.open{display:flex}
+.nav-links a{padding:10px 12px;font-size:14px}
+.nav-toggle{display:block}
+}
+
+.btn{display:inline-block;text-align:center;background:#e53935;color:#fff;text-decoration:none;font-family:'Oswald',sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:1px;padding:13px;border-radius:8px;font-size:15px;transition:background .15s}
+.btn:hover{background:#c62828}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+<div class="nav-inner">
+<a class="nav-brand" href="welcome.html">NERDS<span>.</span></a>
+<button class="nav-toggle" onclick="document.querySelector('.nav-links').classList.toggle('open')" aria-label="Menu">&#9776;</button>
+<div class="nav-links">
+<a href="welcome.html">Home</a>
+<a href="amd.html">AMD Builds</a>
+<a href="intel.html">Intel Builds</a>
+<a href="gpu.html">GPUs</a>
+<a href="parts.html">Parts</a>
+<a href="storage.html">Storage</a>
+<a href="coolers.html">Coolers</a>
+<a href="build-service.html">Build Service</a>
+<a href="about.html">About</a>
+<a href="contact.html">Contact</a>
+</div>
+</div>
+</nav>
+
+
+<div class="container">
+
+  <p>This is where most businesses start. We pick the one AI tool that will make the biggest difference for your operation, get it fully set up and connected to your existing systems, and train your team to use it.</p>
+
+  <p style="margin-bottom: 32px;">No overwhelming overhaul. No learning curve nightmare. One tool, done right, with support to make sure it sticks.</p>
+
+  <h2 class="section-heading">How It Works</h2>
+
+  <div class="step-card step-1">
+    <h3>Step 1: Identify the Biggest Win</h3>
+    <p>Based on your AI Readiness Assessment (or a quick evaluation if you have not done one yet), we pick the single tool that will save you the most time or money right away.</p>
+  </div>
+
+  <div class="step-card step-2">
+    <h3>Step 2: Configure and Connect</h3>
+    <p>We set up the tool, customize it for your business, and integrate it with the software you already use. If your chatbot needs to connect to your CRM, scheduling system, or email platform, we handle all of that.</p>
+  </div>
+
+  <div class="step-card step-3">
+    <h3>Step 3: Train Your Team</h3>
+    <p>We do a hands-on training session with everyone who will use the tool. No jargon, no slides. Just showing your people exactly how to use it in their day-to-day work.</p>
+  </div>
+
+  <div class="step-card step-4" style="margin-bottom: 32px;">
+    <h3>Step 4: 30 Days of Support</h3>
+    <p>For the first month after deployment, we are available to troubleshoot, adjust, and answer questions. If something is not working the way it should, we fix it.</p>
+  </div>
+
+  <h2 class="section-heading">Common Starter Deployments</h2>
+
+  <p>These are the tools we deploy most often. Each one is a real product that exists right now and works with the software most local businesses already use.</p>
+
+  <div class="deploy-card">
+    <h3>AI Customer Chatbot</h3>
+    <p>Answers questions on your website 24/7, handles FAQs, books appointments, and routes complex inquiries to your staff. Works with most website platforms.</p>
+  </div>
+
+  <div class="deploy-card">
+    <h3>Email Automation and Triage</h3>
+    <p>AI reads incoming emails, categorizes them by urgency and topic, drafts suggested responses, and routes messages to the right person. Integrates with Gmail, Outlook, and most business email systems.</p>
+  </div>
+
+  <div class="deploy-card">
+    <h3>Scheduling Assistant</h3>
+    <p>AI-powered booking that syncs with your calendar, sends confirmations and reminders, handles rescheduling, and reduces no-shows. Works with Google Calendar, Outlook, and most industry-specific scheduling software.</p>
+  </div>
+
+  <div class="deploy-card">
+    <h3>Document Processing</h3>
+    <p>Upload invoices, receipts, contracts, or intake forms and have AI extract the data, organize it, and push it into your accounting or CRM system. Reduces manual data entry by 60-80%.</p>
+  </div>
+
+  <div class="deploy-card">
+    <h3>AI Phone Answering</h3>
+    <p>For after-hours or overflow calls. AI answers, gathers caller information, handles basic questions, and routes urgent calls to your cell. Transcripts and summaries delivered by text or email.</p>
+  </div>
+
+  <div class="deploy-card" style="margin-bottom: 32px;">
+    <h3>Review Response Automation</h3>
+    <p>AI monitors your Google, Yelp, and Facebook reviews, drafts appropriate responses, and flags negative reviews for your personal attention. Keeps your online reputation active without eating your time.</p>
+  </div>
+
+  <h2 class="section-heading">What This Costs</h2>
+
+  <div class="price-block">
+    <p class="price">Starting at $1,500</p>
+    <p class="note">Includes tool selection, configuration, integration, training, and 30 days of support</p>
+  </div>
+
+  <p>Additional integrations (connecting to multiple systems) or custom configuration may increase the price. I will give you an exact quote before we start.</p>
+
+  <p>Timeline is typically 2 to 4 weeks from kickoff to your team using the tool daily.</p>
+
+  <div class="cta-box">
+    <h3>Ready to get your first AI tool up and running?</h3>
+    <p>Tell me what is eating your time and I will tell you what tool fixes it.</p>
+    <a href="contact.html" class="cta-btn" onclick="window.open(this.href,'_blank');return false;">Get Started</a>
+  </div>
+
+
+  <div class="ai-nav">
+    <div class="ai-nav-title">More AI Services</div>
+    <div class="ai-nav-links">
+    <a href="assessment.html" onclick="window.open(this.href,'_blank');return false;">AI Readiness Assessment</a>
+    <a href="business-automation.html" onclick="window.open(this.href,'_blank');return false;">Business Automation Package</a>
+    <a href="ai-retainer.html" onclick="window.open(this.href,'_blank');return false;">AI Strategy Retainer</a>
+    <a href="ai-workstation.html" onclick="window.open(this.href,'_blank');return false;">Custom AI Workstation Build</a>
+    </div>
+    <div class="ai-nav-back">
+      <a class="primary" href="ai-services.html" onclick="window.open(this.href,'_blank');return false;">All AI Services</a>
+      <a class="ghost" href="contact.html" onclick="window.open(this.href,'_blank');return false;">Contact Me</a>
+    </div>
+  </div>
+</div>
+</body>
+</html>
