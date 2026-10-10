@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Business IT Plans - NERDS PC</title>
+<meta name="description" content="Flat monthly IT support for small offices in Dalton, GA, Chattanooga, and Cleveland, TN. Essentials $199/mo, Standard $499/mo. No contracts. Free 30-minute IT checkup.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Open Sans', Arial, sans-serif; color: #e6e6e6; line-height: 1.7; background: #0e0e10; }
+  .banner { background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 50%, #1a1a1a 100%); padding: 54px 24px; text-align: center; margin-bottom: 30px; position: relative; overflow: hidden; }
+  .banner::before { content:''; position:absolute; inset:0; background: radial-gradient(circle at 25% 50%, rgba(229,57,53,0.12) 0%, transparent 60%), radial-gradient(circle at 75% 50%, rgba(229,57,53,0.08) 0%, transparent 50%); }
+  .banner h1 { font-family: 'Oswald', sans-serif; font-size: 46px; font-weight: 500; text-transform: uppercase; color: #fff; letter-spacing: 2px; position: relative; z-index: 1; margin-bottom: 12px; }
+  .banner p { position: relative; z-index: 1; color: #cfcfcf; font-size: 17px; max-width: 640px; margin: 0 auto 16px; }
+  .banner-line { width: 120px; height: 4px; margin: 0 auto; background: #e53935; border-radius: 2px; position: relative; z-index: 1; }
+  .container { max-width: 900px; margin: 0 auto; padding: 0 24px 44px; }
+  .intro { font-size: 17px; color: #d6d6d6; margin-bottom: 8px; }
+  .note { font-size: 14px; color: #9a9a9a; margin-top: 14px; font-style: italic; }
+  .section-heading { font-family: 'Oswald', sans-serif; font-size: 26px; font-weight: 400; text-transform: uppercase; color: #fff; margin: 34px 0 18px; padding-bottom: 8px; border-bottom: 3px solid #e53935; }
+  .price-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .price-card { background: #17181b; border: 1px solid #2a2c31; border-radius: 10px; padding: 20px 24px; }
+  .price-card h3 { font-family: 'Oswald', sans-serif; text-transform: uppercase; letter-spacing: 1px; font-size: 18px; font-weight: 400; color: #fff; margin-bottom: 4px; }
+  .price-card .price { font-family: 'Oswald', sans-serif; font-size: 30px; font-weight: 500; color: #e53935; margin-bottom: 6px; }
+  .price-card .price small { font-size: 14px; color: #9a9a9a; font-family: 'Open Sans', Arial, sans-serif; font-weight: 400; }
+  .price-card p { font-size: 14px; color: #cfcfcf; }
+  .speed-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .speed-box { background: #17181b; border: 1px solid #2a2c31; border-radius: 10px; padding: 22px 24px; }
+  .speed-standard { border-top: 3px solid #34b56a; }
+  .speed-priority { border-top: 3px solid #e53935; }
+  .speed-box h3 { font-family: 'Oswald', sans-serif; text-transform: uppercase; letter-spacing: 1px; font-size: 18px; font-weight: 400; color: #fff; margin-bottom: 8px; }
+  .speed-box p { font-size: 14px; color: #cfcfcf; margin-bottom: 8px; }
+  .speed-box p:last-child { margin-bottom: 0; }
+  .lead { background: #17181b; border: 1px solid #2a2c31; border-left: 4px solid #e53935; border-radius: 10px; padding: 22px 26px; margin-bottom: 8px; }
+  .lead p { font-size: 15px; color: #cfcfcf; margin-bottom: 12px; }
+  .lead p:last-child { margin-bottom: 0; }
+  .foot { text-align: center; padding: 28px; background: #17181b; border: 1px solid #2a2c31; border-radius: 10px; margin-top: 36px; }
+  .foot h3 { font-family: 'Oswald', sans-serif; font-size: 22px; font-weight: 400; text-transform: uppercase; color: #fff; margin-bottom: 8px; }
+  .foot p { font-size: 15px; color: #a8a8a8; margin-bottom: 16px; }
+  .foot a { display: inline-block; padding: 11px 28px; border-radius: 4px; font-size: 15px; font-weight: 700; text-decoration: none; margin: 4px; }
+  .foot a.primary { background: #e53935; color: #fff; }
+  .foot a.primary:hover { background: #c62f2c; }
+  .foot a.ghost { background: transparent; border: 1px solid #2a2c31; color: #cfcfcf; }
+  .foot a.ghost:hover { border-color: #e53935; color: #fff; }
+  @media (max-width: 700px) { .banner h1 { font-size: 32px; } .price-grid, .speed-grid { grid-template-columns: 1fr; } }
+
+/* ===== NAV ===== */
+.nav{background:#111;border-bottom:1px solid #2a2a2a;border-bottom:1px solid var(--line,#2a2a2a);position:sticky;top:0;z-index:100}
+.nav-inner{max-width:1180px;margin:0 auto;padding:0 22px;display:flex;align-items:center;justify-content:space-between;height:54px}
+.nav-brand{font-family:'Oswald',sans-serif;font-weight:700;font-size:22px;text-transform:uppercase;letter-spacing:2px;color:#fff;text-decoration:none}
+.nav-brand span{color:#e53935;color:var(--red,#e53935)}
+.nav-links{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.nav-links a{font-family:'Oswald',sans-serif;font-size:13px;font-weight:500;text-transform:uppercase;letter-spacing:.8px;color:#9a9a9a;text-decoration:none;padding:6px 10px;border-radius:6px;transition:color .15s,background .15s;white-space:nowrap}
+.nav-links a:hover,.nav-links a.active{color:#fff;background:rgba(229,57,53,.15)}
+.nav-links a.active{color:#e53935;color:var(--red,#e53935)}
+.nav-toggle{display:none;background:none;border:none;color:#fff;font-size:24px;cursor:pointer;padding:6px}
+@media(max-width:768px){
+.nav-links{display:none;position:absolute;top:54px;left:0;right:0;background:#111;border-bottom:1px solid #2a2a2a;border-bottom:1px solid var(--line,#2a2a2a);flex-direction:column;padding:12px 22px;gap:2px}
+.nav-links.open{display:flex}
+.nav-links a{padding:10px 12px;font-size:14px}
+.nav-toggle{display:block}
+}
+
+  .plan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .plan { background: #17181b; border: 1px solid #2a2c31; border-radius: 10px; padding: 24px 26px; }
+  .plan.featured { border-top: 3px solid #e53935; }
+  .plan.basic { border-top: 3px solid #34b56a; }
+  .plan h3 { font-family: 'Oswald', sans-serif; text-transform: uppercase; letter-spacing: 1px; font-size: 22px; font-weight: 400; color: #fff; margin-bottom: 2px; }
+  .plan .who { font-size: 14px; color: #9a9a9a; margin-bottom: 10px; }
+  .plan .price { font-family: 'Oswald', sans-serif; font-size: 40px; font-weight: 500; color: #e53935; margin-bottom: 12px; }
+  .plan .price small { font-size: 15px; color: #9a9a9a; font-family: 'Open Sans', Arial, sans-serif; font-weight: 400; }
+  .plan ul { list-style: none; }
+  .plan li { font-size: 14px; color: #cfcfcf; padding: 6px 0 6px 22px; border-bottom: 1px solid #23252a; position: relative; }
+  .plan li:last-child { border-bottom: none; }
+  .plan li::before { content: '\2713'; position: absolute; left: 0; color: #e53935; font-weight: 700; }
+  @media (max-width: 700px) { .plan-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+<div class="nav-inner">
+<a class="nav-brand" href="welcome.html">NERDS<span>.</span></a>
+<button class="nav-toggle" onclick="document.querySelector('.nav-links').classList.toggle('open')" aria-label="Menu">&#9776;</button>
+<div class="nav-links">
+<a href="welcome.html">Home</a>
+<a href="amd.html">AMD Builds</a>
+<a href="intel.html">Intel Builds</a>
+<a href="gpu.html">GPUs</a>
+<a href="parts.html">Parts</a>
+<a href="storage.html">Storage</a>
+<a href="coolers.html">Coolers</a>
+<a href="build-service.html">Build Service</a>
+<a href="builds.html">Builds</a>
+<a class="active" href="repair-services.html">Repair</a>
+<a href="points.html">Leaderboard</a>
+<a href="about.html">About</a>
+<a href="contact.html">Contact</a>
+</div>
+</div>
+</nav>
+
+<div class="banner">
+  <h1>Business IT Plans</h1>
+  <p>Flat monthly IT support for small offices in Dalton, GA, Chattanooga, and Cleveland, TN. One price, no contracts, and a real person who picks up the phone.</p>
+  <div class="banner-line"></div>
+</div>
+
+<div class="container">
+  <p class="intro">Most small offices don't have an IT person on staff. When a computer, printer or the Wi-Fi acts up, work stops and somebody's nephew gets the call. We become your IT department for a flat monthly price, and we post that price right here. No sales call needed to find out what it costs.</p>
+
+  <h2 class="section-heading">Plans</h2>
+  <div class="plan-grid">
+    <div class="plan basic">
+      <h3>Essentials</h3>
+      <p class="who">For offices with up to 5 computers</p>
+      <div class="price">$199 <small>per month</small></div>
+      <ul>
+        <li>Remote support during business hours</li>
+        <li>2 hours of hands-on labor included every month</li>
+        <li>Monthly health check: updates, backups verified, drive health</li>
+        <li>Next business day response</li>
+        <li>On-site visits $65 per hour, no trip fee</li>
+        <li>Extra labor $75 per hour</li>
+      </ul>
+    </div>
+    <div class="plan featured">
+      <h3>Standard</h3>
+      <p class="who">For offices with up to 10 computers</p>
+      <div class="price">$499 <small>per month</small></div>
+      <ul>
+        <li>Remote support during business hours</li>
+        <li>5 hours of hands-on labor included every month</li>
+        <li>Monthly health check: updates, backups verified, drive health</li>
+        <li>Same day response</li>
+        <li>One on-site visit included every month</li>
+        <li>Extra labor $75 per hour</li>
+      </ul>
+    </div>
+  </div>
+  <p class="note">More than 10 computers? We'll put together a custom quote. Both plans are month to month and can be cancelled with 30 days notice.</p>
+
+  <h2 class="section-heading">Free 30-Minute IT Checkup</h2>
+  <div class="lead">
+    <p><strong>We come to your office and take a look, free, no strings attached.</strong> We'll check your computers, backups, Wi-Fi and printers, and tell you straight what's working, what's at risk, and what can wait.</p>
+    <p>If a plan makes sense for you, great. If it doesn't, you still walk away knowing where you stand.</p>
+  </div>
+
+  <h2 class="section-heading">How It Works</h2>
+  <div class="lead">
+    <p><strong>We're mobile, so we come to you.</strong> Most problems get fixed remotely without anyone leaving their desk. When something needs hands on it, we show up.</p>
+    <p><strong>No contracts.</strong> Month to month, 30 days notice to cancel. We'd rather keep you because the work is good.</p>
+    <p><strong>Payments</strong> run through Wave.</p>
+  </div>
+
+  <div class="foot">
+    <h3>Book Your Free Checkup</h3>
+    <p>Call, text or email and we'll set a time that works for your office.</p>
+    <a class="primary" href="tel:4235215694">Call or Text 423-521-5694</a>
+    <a class="ghost" href="mailto:mike@chattnerds.com?subject=Free%20IT%20Checkup">Email Us</a>
+    <a class="ghost" href="repair-services.html">Repair Pricing</a>
+  </div>
+</div>
+<!-- NERDS-TAWK-CHAT -->
+<!--Start of Tawk.to Script-->
+<script type="text/javascript">
+var Tawk_API=Tawk_API||{}, Tawk_LoadStart=new Date();
+(function(){
+var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
+s1.async=true;
+s1.src='https://embed.tawk.to/6a64b64a1320a91d46342627/1jucmg4ch';
+s1.charset='UTF-8';
+s1.setAttribute('crossorigin','*');
+s0.parentNode.insertBefore(s1,s0);
+})();
+</script>
+<!--End of Tawk.to Script-->
+</body></html>
