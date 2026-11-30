@@ -179,6 +179,7 @@
       <div class="body" id="agreementBody"><p>Loading...</p></div>
     </details>
     <div class="agree" id="agree"><span class="box"></span><span>I have read the Repair Agreement, agree to it, and authorize NERDS Computer Repair to work on my device. I am the owner or am authorized to give consent.</span></div>
+    <div class="agree" id="streamOk" style="font-weight:400"><span class="box"></span><span><b>Optional:</b> NERDS may show my device being repaired on its live streams and videos. My name, contact info, address, paperwork, passwords and files are never shown.</span></div>
     <div id="sigWrap"><canvas id="sig"></canvas><div class="sigline"></div><div id="sigHint">Sign here with your finger, pen, or mouse</div></div>
     <div class="sigbar"><span>Signature <span class="req">*</span></span><button type="button" class="btn-small" id="sigClear">Clear</button></div>
     <div style="margin-top:14px"><label class="f" for="signedName">Printed name <span class="req">*</span></label><input type="text" id="signedName" autocomplete="name" data-req></div>
@@ -266,6 +267,7 @@ document.querySelectorAll(".chips").forEach(g => g.addEventListener("click", e =
 }));
 const chip = g => { const c = document.querySelector(`[data-group="${g}"] .chip.on`); return c ? c.textContent : ""; };
 $("agree").onclick = () => { $("agree").classList.toggle("on"); $("agree").classList.remove("err"); };
+$("streamOk").onclick = () => $("streamOk").classList.toggle("on");
 document.querySelectorAll("input,textarea").forEach(i => i.addEventListener("input", () => i.classList.remove("err")));
 
 // signature: once a pen touches the pad, finger and palm touches are ignored
@@ -305,7 +307,7 @@ $("form").addEventListener("submit", async e => {
   const data = { signedAt: signed.toISOString(), clientId: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), name: $("name").value.trim(), phone: $("phone").value.trim(), email: $("email").value.trim(), contact: chip("contact"),
     type: chip("type"), model: $("model").value.trim(), working: chip("working"), conditionNotes: $("conditionNotes").value.trim(),
     work: $("work").value.trim(), extra: $("extra").value.trim(), signedName: $("signedName").value.trim(),
-    agree: true, version: version, signature: sigImage(), website: $("website").value };
+    agree: true, streamOk: $("streamOk").classList.contains("on") ? "yes" : "no", version: version, signature: sigImage(), website: $("website").value };
   if (linked) { data.invoice = linked; data.staffKey = staffKey; }
   $("submit").disabled = true; status("Sending...");
   const done = (ticket, text) => { $("form").style.display = "none"; $("doneTicket").textContent = ticket; if (text) $("doneText").textContent = text;
@@ -327,7 +329,7 @@ $("form").addEventListener("submit", async e => {
 });
 
 // fresh form without reloading, so it works with no internet too
-$("another").onclick = () => { $("form").reset(); document.querySelectorAll(".chip.on, #agree.on").forEach(x => x.classList.remove("on"));
+$("another").onclick = () => { $("form").reset(); document.querySelectorAll(".chip.on, #agree.on, #streamOk.on").forEach(x => x.classList.remove("on"));
   document.querySelectorAll(".err").forEach(x => x.classList.remove("err")); $("sigClear").click(); penSeen = false; status(""); unlink();
   $("done").style.display = "none"; $("form").style.display = ""; window.scrollTo(0, 0); };
 })();
