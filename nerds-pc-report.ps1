@@ -520,6 +520,44 @@ Section 'SECURITY AND UPDATES'
 T (Get-CimInstance -Namespace root/SecurityCenter2 AntiVirusProduct | Select-Object displayName, productState)
 $mp = Get-MpComputerStatus
 if ($mp) { W ("Defender: real-time {0}, signatures {1}, last quick scan {2}" -f $mp.RealTimeProtectionEnabled, $mp.AntivirusSignatureLastUpdated, $mp.QuickScanEndTime) }
+# BitLocker (2026-12-05, Mike: check it before a BIOS update / wipe). Admin only. Never reads or records recovery key values,
+# only which kinds of unlock exist and Windows' own log lines about where the key was backed up.
+function Get-NerdsBitLocker {
+  $st = @{ 0 = 'FullyDecrypted'; 1 = 'FullyEncrypted'; 2 = 'EncryptionInProgress'; 3 = 'DecryptionInProgress'; 4 = 'EncryptionPaused'; 5 = 'DecryptionPaused' }
+  $v = @()
+  if (Get-Command Get-BitLockerVolume -EA 0) {
+    $v = @(Get-BitLockerVolume -EA 0 | Where-Object { "$($_.MountPoint)" -match '^[A-Z]:' } | ForEach-Object {
+      [pscustomobject]@{ Drive = "$($_.MountPoint)"; Status = "$($_.VolumeStatus)"; Protection = "$($_.ProtectionStatus)"; Percent = $_.EncryptionPercentage
+        Method = "$($_.EncryptionMethod)"; Unlock = (@($_.KeyProtector | ForEach-Object { "$($_.KeyProtectorType)" }) -join ', ') } })
+  }
+  if (-not $v.Count) {
+    $v = @(Get-CimInstance -Namespace root/cimv2/Security/MicrosoftVolumeEncryption -ClassName Win32_EncryptableVolume -EA 0 | Where-Object { $_.DriveLetter } | ForEach-Object {
+      [pscustomobject]@{ Drive = "$($_.DriveLetter)"; Status = $st[[int]$_.ConversionStatus]; Protection = @('Off', 'On', 'Unknown')[[int]$_.ProtectionStatus]; Percent = $null; Method = "$($_.EncryptionMethod)"; Unlock = '' } })
+  }
+  @($v | Sort-Object Drive)
+}
+function Get-NerdsBitLockerText($v) {
+  $enc = @($v | Where-Object { $_.Status -and $_.Status -ne 'FullyDecrypted' })
+  if (-not $v.Count) { return 'could not read (needs admin, or this Windows has no BitLocker / device encryption)' }
+  if (-not $enc.Count) { return 'OFF on every drive' }
+  (@($enc | ForEach-Object {
+    $s = if ($_.Protection -eq 'On') { 'ON' } elseif ($_.Status -eq 'FullyEncrypted' -and -not $_.Unlock) { 'encrypted, waiting for activation (not locked yet)' } elseif ($_.Status -eq 'FullyEncrypted') { 'encrypted, protection SUSPENDED' } else { $_.Status }
+    "$($_.Drive) $s$(if ($null -ne $_.Percent -and $_.Percent -lt 100) { " ($($_.Percent)% encrypted)" })"
+  })) -join '; '
+}
+function Get-NerdsBitLockerBackup {
+  @(Get-WinEvent -LogName 'Microsoft-Windows-BitLocker/BitLocker Management' -MaxEvents 1000 -EA 0 | Where-Object { $_.Message -match 'backed up' } |
+    Select-Object -First 3 | ForEach-Object { "{0:yyyy-MM-dd}  {1}" -f $_.TimeCreated, ((($_.Message -split "`r?`n") | Select-Object -First 1).Trim()) })
+}
+$blVols = Get-NerdsBitLocker
+W ("BitLocker / device encryption: {0}" -f $(if (-not $isAdmin) { 'not checked (needs admin)' } else { Get-NerdsBitLockerText $blVols }))
+foreach ($bv in $blVols) { W ("  {0} {1}, protection {2}{3}, method {4}, unlock: {5}" -f $bv.Drive, $bv.Status, $bv.Protection, $(if ($null -ne $bv.Percent) { ", $($bv.Percent)% encrypted" } else { '' }), $bv.Method, $(if ($bv.Unlock) { $bv.Unlock } else { 'none' })) }
+if (@($blVols | Where-Object { $_.Status -ne 'FullyDecrypted' }).Count) {
+    if ($os.Caption -match 'Home') { W '  Home edition: this is automatic device encryption; the recovery key is normally in the owner''s Microsoft account.' }
+    $blBak = Get-NerdsBitLockerBackup
+    if ($blBak.Count) { W '  Recovery key backups Windows logged:'; $blBak | ForEach-Object { W "    $_" } } else { W '  Windows logged no recovery key backup.' }
+    if (@($blVols | Where-Object { $_.Protection -eq 'On' }).Count) { W '  WARNING: BitLocker is ON. Before a BIOS update, TPM/board change or moving the drive, get the recovery key (account.microsoft.com/devices/recoverykey) or suspend it first (manage-bde -protectors -disable C: -RebootCount 1).' }
+}
 W 'Recent Windows updates:'
 T (Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 8 HotFixID, Description, InstalledOn)
 $wuFail = Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-WindowsUpdateClient'; Id=20; StartTime=$since}
