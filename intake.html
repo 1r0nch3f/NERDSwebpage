@@ -49,6 +49,17 @@
   #sig { width: 100%; height: 190px; display: block; touch-action: none; border-radius: 10px; }
   #sigHint { position: absolute; left: 14px; bottom: 8px; color: #8a8f99; font-size: 14px; pointer-events: none; }
   .sigline { position: absolute; left: 14px; right: 14px; bottom: 34px; border-bottom: 1px solid #c7ccd4; pointer-events: none; }
+  .sigmode { display: flex; gap: 8px; margin-top: 14px; }
+  .sigmode .chip { flex: 1; justify-content: center; }
+  #typedWrap { display: none; margin-top: 14px; }
+  #typedWrap.show { display: block; }
+  #typedWrap .grid { margin-bottom: 10px; }
+  #typedPreview { background: #fff; color: #0b1b3a; border-radius: 10px; min-height: 90px; display: flex; align-items: center; padding: 10px 18px; font-family: 'Segoe Script','Brush Script MT','Snell Roundhand','Apple Chancery',cursive; font-size: 34px; overflow: hidden; white-space: nowrap; }
+  #typedPreview:empty::before { content: 'Your typed signature shows here'; font-family: 'Open Sans', Arial, sans-serif; font-size: 14px; color: #8a8f99; }
+  #typedMsg { font-size: 14px; min-height: 20px; margin-top: 6px; color: #9a9a9a; }
+  #typedMsg.bad { color: #ff8a84; }
+  #typedMsg.ok { color: #7fd6a0; }
+  #drawWrap.hide { display: none; }
   .sigbar { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 13px; color: #9a9a9a; }
   button { font: inherit; font-weight: 700; border-radius: 6px; cursor: pointer; }
   .btn-small { background: transparent; border: 1px solid #33363c; color: #cfcfcf; padding: 6px 14px; }
@@ -180,8 +191,20 @@
     </details>
     <div class="agree" id="agree"><span class="box"></span><span>I have read the Repair Agreement, agree to it, and authorize NERDS Computer Repair to work on my device. I am the owner or am authorized to give consent.</span></div>
     <div class="agree" id="streamOk" style="font-weight:400"><span class="box"></span><span><b>Optional:</b> NERDS may show my device being repaired on its live streams and videos. My name, contact info, address, paperwork, passwords and files are never shown.</span></div>
+    <div class="sigmode chips" id="sigMode"><span class="chip on" data-mode="drawn">Draw my signature</span><span class="chip" data-mode="typed">Type my name instead</span></div>
+    <div id="drawWrap">
     <div id="sigWrap"><canvas id="sig"></canvas><div class="sigline"></div><div id="sigHint">Sign here with your finger, pen, or mouse</div></div>
     <div class="sigbar"><span>Signature <span class="req">*</span></span><button type="button" class="btn-small" id="sigClear">Clear</button></div>
+    </div>
+    <div id="typedWrap">
+      <div class="grid">
+        <div><label class="f" for="typedName">Type your full name <span class="req">*</span></label><input type="text" id="typedName" autocomplete="name"></div>
+        <div><label class="f" for="typedConfirm">Type it again to confirm <span class="req">*</span></label><input type="text" id="typedConfirm" autocomplete="off"></div>
+      </div>
+      <div id="typedPreview"></div>
+      <div id="typedMsg">Typing your name twice is your signature. It must match your printed name below.</div>
+    </div>
+    <div class="agree" id="esign"><span class="box"></span><span>I agree to sign this form electronically. My drawn or typed signature has the same legal effect as signing on paper.</span></div>
     <div style="margin-top:14px"><label class="f" for="signedName">Printed name <span class="req">*</span></label><input type="text" id="signedName" autocomplete="name" data-req></div>
   </div>
 
@@ -268,12 +291,30 @@ document.querySelectorAll(".chips").forEach(g => g.addEventListener("click", e =
 const chip = g => { const c = document.querySelector(`[data-group="${g}"] .chip.on`); return c ? c.textContent : ""; };
 $("agree").onclick = () => { $("agree").classList.toggle("on"); $("agree").classList.remove("err"); };
 $("streamOk").onclick = () => $("streamOk").classList.toggle("on");
+$("esign").onclick = () => { $("esign").classList.toggle("on"); $("esign").classList.remove("err"); };
+
+// signature mode: draw on the pad, or type the name twice (2026-12-05, most people can't sign well on a screen)
+let sigMode = "drawn";
+const norm = s => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
+function setMode(m){ sigMode = m;
+  document.querySelectorAll("#sigMode .chip").forEach(c => c.classList.toggle("on", c.dataset.mode === m));
+  $("drawWrap").classList.toggle("hide", m !== "drawn"); $("typedWrap").classList.toggle("show", m === "typed");
+  if (m === "drawn") sizeCanvas(); else checkTyped(); }
+$("sigMode").addEventListener("click", e => { const c = e.target.closest(".chip"); if (c) { e.stopImmediatePropagation(); setMode(c.dataset.mode); } }, true);
+function checkTyped(){ const a = $("typedName").value, b = $("typedConfirm").value, p = $("signedName").value, m = $("typedMsg");
+  $("typedPreview").textContent = a.trim();
+  if (!norm(a) || !norm(b)) { m.textContent = "Typing your name twice is your signature. It must match your printed name below."; m.className = ""; return false; }
+  if (norm(a) !== norm(b)) { m.textContent = "The two names don't match yet."; m.className = "bad"; return false; }
+  if (norm(p) && norm(p) !== norm(a)) { m.textContent = "Your printed name below must match your typed signature."; m.className = "bad"; return false; }
+  m.textContent = "Names match."; m.className = "ok"; return true; }
+["typedName", "typedConfirm", "signedName"].forEach(id => $(id).addEventListener("input", checkTyped));
+$("typedName").addEventListener("blur", () => { if (!$("signedName").value.trim() && $("typedName").value.trim()) { $("signedName").value = $("typedName").value.trim(); checkTyped(); } });
 document.querySelectorAll("input,textarea").forEach(i => i.addEventListener("input", () => i.classList.remove("err")));
 
 // signature: once a pen touches the pad, finger and palm touches are ignored
 const cv = $("sig"), cx = cv.getContext("2d");
 let drawing = false, penSeen = false, hasInk = false, last = null;
-function sizeCanvas(){ const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, img = hasInk ? cv.toDataURL() : null;
+function sizeCanvas(){ const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; if (!r.width) return; const img = hasInk ? cv.toDataURL() : null;
   cv.width = r.width * dpr; cv.height = r.height * dpr; cx.setTransform(dpr,0,0,dpr,0,0); cx.lineCap = "round"; cx.lineJoin = "round"; cx.strokeStyle = "#0b1b3a";
   if (img) { const i = new Image(); i.onload = () => cx.drawImage(i,0,0,r.width,r.height); i.src = img; } }
 const pos = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -287,7 +328,14 @@ $("sigClear").onclick = () => { cx.clearRect(0,0,cv.width,cv.height); hasInk = f
 window.addEventListener("resize", sizeCanvas); sizeCanvas();
 
 // signature image: white background, scaled down so it uploads fast
-function sigImage(){ const out = document.createElement("canvas"), w = 600, h = Math.round(600 * cv.height / cv.width);
+function typedImage(name){ const out = document.createElement("canvas"), w = 600, h = 190; out.width = w; out.height = h; const o = out.getContext("2d");
+  o.fillStyle = "#fff"; o.fillRect(0,0,w,h); o.fillStyle = "#0b1b3a"; let size = 64;
+  const font = n => `${n}px 'Segoe Script','Brush Script MT','Snell Roundhand','Apple Chancery',cursive`;
+  o.font = font(size); while (o.measureText(name).width > w - 40 && size > 18) { size -= 2; o.font = font(size); }
+  o.textBaseline = "alphabetic"; o.fillText(name, 20, h - 60); o.strokeStyle = "#c7ccd4"; o.beginPath(); o.moveTo(20, h - 44); o.lineTo(w - 20, h - 44); o.stroke();
+  return out.toDataURL("image/png"); }
+function sigImage(){ if (sigMode === "typed") return typedImage($("typedName").value.trim().replace(/\s+/g, " "));
+  const out = document.createElement("canvas"), w = 600, h = Math.round(600 * cv.height / cv.width);
   out.width = w; out.height = h; const o = out.getContext("2d"); o.fillStyle = "#fff"; o.fillRect(0,0,w,h); o.drawImage(cv,0,0,w,h); return out.toDataURL("image/png"); }
 
 function status(t, bad){ $("status").textContent = t; $("status").className = bad ? "bad" : ""; }
@@ -298,7 +346,10 @@ $("form").addEventListener("submit", async e => {
   document.querySelectorAll("[data-req]").forEach(el => { const empty = el.classList.contains("chips") ? !el.querySelector(".chip.on") : !el.value.trim();
     el.classList.toggle("err", empty); if (empty) bad.push(el); });
   if (!$("agree").classList.contains("on")) { $("agree").classList.add("err"); bad.push($("agree")); }
-  if (!hasInk) { $("sigWrap").classList.add("err"); bad.push($("sigWrap")); }
+  if (sigMode === "drawn" && !hasInk) { $("sigWrap").classList.add("err"); bad.push($("sigWrap")); }
+  if (sigMode === "typed" && !checkTyped()) { ["typedName", "typedConfirm"].forEach(id => $(id).classList.add("err")); bad.push($("typedName"));
+    if (!norm($("typedName").value) || !norm($("typedConfirm").value)) { $("typedMsg").textContent = "Type your full name in both boxes."; $("typedMsg").className = "bad"; } }
+  if (!$("esign").classList.contains("on")) { $("esign").classList.add("err"); bad.push($("esign")); }
   if (bad.length) { bad[0].scrollIntoView({ behavior: "smooth", block: "center" }); return status("Fill in the highlighted items first.", true); }
   if (!version) return status("The agreement has not loaded yet. Check your connection and reload the page.", true);
 
@@ -307,7 +358,9 @@ $("form").addEventListener("submit", async e => {
   const data = { signedAt: signed.toISOString(), clientId: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), name: $("name").value.trim(), phone: $("phone").value.trim(), email: $("email").value.trim(), contact: chip("contact"),
     type: chip("type"), model: $("model").value.trim(), working: chip("working"), conditionNotes: $("conditionNotes").value.trim(),
     work: $("work").value.trim(), extra: $("extra").value.trim(), signedName: $("signedName").value.trim(),
-    agree: true, streamOk: $("streamOk").classList.contains("on") ? "yes" : "no", version: version, signature: sigImage(), website: $("website").value };
+    agree: true, streamOk: $("streamOk").classList.contains("on") ? "yes" : "no", version: version, signature: sigImage(), website: $("website").value,
+    sigMethod: sigMode, esign: $("esign").classList.contains("on") };
+  if (sigMode === "typed") { data.typedName = $("typedName").value.trim(); data.typedConfirm = $("typedConfirm").value.trim(); }
   if (linked) { data.invoice = linked; data.staffKey = staffKey; }
   $("submit").disabled = true; status("Sending...");
   const done = (ticket, text) => { $("form").style.display = "none"; $("doneTicket").textContent = ticket; if (text) $("doneText").textContent = text;
@@ -329,7 +382,7 @@ $("form").addEventListener("submit", async e => {
 });
 
 // fresh form without reloading, so it works with no internet too
-$("another").onclick = () => { $("form").reset(); document.querySelectorAll(".chip.on, #agree.on, #streamOk.on").forEach(x => x.classList.remove("on"));
+$("another").onclick = () => { $("form").reset(); document.querySelectorAll(".chip.on, #agree.on, #streamOk.on, #esign.on").forEach(x => x.classList.remove("on")); setMode("drawn");
   document.querySelectorAll(".err").forEach(x => x.classList.remove("err")); $("sigClear").click(); penSeen = false; status(""); unlink();
   $("done").style.display = "none"; $("form").style.display = ""; window.scrollTo(0, 0); };
 })();
