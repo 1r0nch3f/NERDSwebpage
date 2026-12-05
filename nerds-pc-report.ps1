@@ -304,8 +304,19 @@ if (-not $usbSeen.Count) { W '  (none found)' }
 $bt = Get-PnpDevice -PresentOnly -Class Bluetooth | Where-Object { $_.InstanceId -match '^(BTHENUM\\DEV_|BTHLE\\DEV_)' -and $_.FriendlyName }
 if ($bt) { W ("Bluetooth    : paired: {0}" -f (($bt.FriendlyName | Select-Object -Unique) -join '; ')) }
 $chan = $(if ($lic.Description -match '(\w+) channel') { $Matches[1] } else { 'unknown' })
-$oa3 = [bool](Get-CimInstance SoftwareLicensingService).OA3xOriginalProductKey
-W ("Windows      : {0}, license channel {1}{2}   key built into the BIOS: {3}" -f $os.Caption, $chan, $(switch -Regex ($chan) { '^RETAIL' { ' (can move to another PC)' } '^OEM' { ' (tied to this motherboard)' } '^VOLUME' { ' (business / volume license)' } default { '' } }), $(if ($oa3) { 'yes' } else { 'no' }))
+# Edition of the Windows key built into the BIOS (2026-12-05, Mike: needed before a wipe). Never prints the key itself.
+function Get-NerdsBiosKeyEdition {
+  $sls = Get-CimInstance SoftwareLicensingService -EA 0
+  if (-not $sls.OA3xOriginalProductKey) { return 'none' }
+  $d = "$($sls.OA3xOriginalProductKeyDescription)"
+  $e = switch -Regex ($d) { 'CoreSingleLanguage' { 'Home Single Language'; break } 'CoreCountrySpecific' { 'Home China'; break } 'Core' { 'Home'; break }
+    'ProfessionalWorkstation' { 'Pro for Workstations'; break } 'ProfessionalEducation' { 'Pro Education'; break } 'Professional' { 'Pro'; break }
+    'Education' { 'Education'; break } 'Enterprise' { 'Enterprise'; break } default { 'unknown edition' } }
+  "$e ($d)"
+}
+$oa3 = Get-NerdsBiosKeyEdition
+W ("Windows      : {0}, license channel {1}{2}   key built into the BIOS: {3}" -f $os.Caption, $chan, $(switch -Regex ($chan) { '^RETAIL' { ' (can move to another PC)' } '^OEM' { ' (tied to this motherboard)' } '^VOLUME' { ' (business / volume license)' } default { '' } }), $(if ($oa3 -eq 'none') { 'no' } else { "yes, $oa3" }))
+if ($oa3 -match '^Home') { W '  WARNING: the BIOS key is a Home key; a Pro reinstall will not activate from it.' }
 W 'Check by hand: power supply (brand / model / wattage label), case, CPU cooler, case fans. Windows cannot'
 W '               read these unless they show up in the USB list above (some AIO coolers and PSUs do).'
 
