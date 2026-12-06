@@ -179,6 +179,11 @@
     <div class="grid">
       <div class="full"><label class="f" for="work">What work needs to be done? <span class="req">*</span></label><textarea id="work" placeholder="What is it doing, or what do you want done?" data-req></textarea></div>
       <div class="full"><label class="f" for="extra">Anything else we should know?</label><textarea id="extra" placeholder="When it started, what you already tried, what you left with it (charger, cables), files you care about..."></textarea></div>
+      <div class="full"><label class="f" for="pickupAddr">Schedule your pickup (optional)</label><input type="text" id="pickupAddr" maxlength="200" autocomplete="street-address" placeholder="Pickup address: street, city, state">
+        <button type="button" class="btn-small" id="pickupFind" style="margin-top:8px">Show open times</button>
+        <div class="chips" data-group="pickupSlot" id="pickupTimes" style="margin-top:8px"></div>
+        <div class="note" id="pickupMsg">Free pickup within 50 miles of Dalton. Only open times are shown. Mike texts you to confirm.</div>
+        <div id="pickupAsk"></div></div>
     </div>
     <div class="hp" aria-hidden="true"><label>Website <input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>
   </div>
@@ -289,6 +294,37 @@ document.querySelectorAll(".chips").forEach(g => g.addEventListener("click", e =
   c.classList.toggle("on"); g.classList.remove("err");
 }));
 const chip = g => { const c = document.querySelector(`[data-group="${g}"] .chip.on`); return c ? c.textContent : ""; };
+// pickup booking (2026-12-06): same engine as chattnerds.com/book, so only open times show and the HOLD can't clash with other jobs
+const BOOK_API = "https://chat.chattnerds.net";
+let pickup = { text: "", booked: "", note: "" };
+const pickMsg = (t, bad) => { $("pickupMsg").textContent = t; $("pickupMsg").style.color = bad ? "#ff8a80" : ""; };
+$("pickupFind").onclick = async () => { const a = $("pickupAddr").value.trim(); if (!a) { $("pickupAddr").focus(); return; }
+  $("pickupTimes").innerHTML = ""; $("pickupAsk").innerHTML = ""; pickup.booked = ""; pickMsg("Finding open times...");
+  try { const j = await (await fetch(BOOK_API + "/api/slots?kind=pickup&address=" + encodeURIComponent(a))).json();
+    if (!j.slots || !j.slots.length) return pickMsg(j.error || "No open pickup times in the next two weeks. Mike will text you to set one.", true);
+    j.slots.forEach(sl => { const c = document.createElement("span"); c.className = "chip"; c.textContent = sl.label; c.dataset.start = sl.start; $("pickupTimes").appendChild(c); });
+    pickMsg("Pick one. Times are Eastern. Mike texts you to confirm.");
+  } catch (e) { pickMsg("Booking is down right now. Send the form and Mike will text you to set a time.", true); } };
+$("pickupAddr").addEventListener("input", () => { $("pickupTimes").innerHTML = ""; $("pickupAsk").innerHTML = ""; pickup.booked = ""; });
+function bookPickup(acceptFee){ return new Promise(resolve => {
+  const c = document.querySelector("#pickupTimes .chip.on"); if (!c) return resolve(true);
+  if (pickup.booked === c.dataset.start) return resolve(true);   // already held on an earlier try
+  const body = { kind: "pickup", start: c.dataset.start, name: $("name").value.trim(), phone: $("phone").value.trim(), email: $("email").value.trim(),
+    address: $("pickupAddr").value.trim(), need: ("Repair form: " + $("model").value.trim() + ". " + $("work").value.trim()).slice(0, 400), website: $("website").value };
+  if (acceptFee) body.accept_fee = true;
+  fetch(BOOK_API + "/api/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json()).then(j => {
+    if (j.needs_ok) {   // trip fee: nothing is held until they agree
+      $("pickupAsk").innerHTML = ""; const t = document.createElement("div"); t.className = "note"; t.style.color = "#fff"; t.textContent = j.message; $("pickupAsk").appendChild(t);
+      const yes = document.createElement("button"), no = document.createElement("button"); yes.type = no.type = "button"; yes.className = no.className = "btn-small";
+      yes.textContent = "Yes, that's OK"; no.textContent = "No thanks"; no.style.marginLeft = "8px"; $("pickupAsk").appendChild(yes); $("pickupAsk").appendChild(no);
+      yes.onclick = () => { $("pickupAsk").innerHTML = ""; bookPickup(true).then(resolve); };
+      no.onclick = () => { $("pickupAsk").innerHTML = ""; c.classList.remove("on"); pickMsg("No pickup time held. Send the form and Mike will text you about other options."); resolve(false); };
+      $("pickupAsk").scrollIntoView({ behavior: "smooth", block: "center" }); status("Answer the trip fee question above the button.", true); return; }
+    if (j.ok) { pickup.booked = c.dataset.start; pickup.text = c.textContent + " (held" + (acceptFee ? ", $45 trip fee OK" : "") + ")"; pickup.note = " Your pickup time is held: " + c.textContent + ". Mike will text you to confirm."; }
+    else { pickup.text = c.textContent + " (not held: " + (j.message || "time was taken") + ")"; pickup.note = " That pickup time was just taken, so Mike will text you to set one."; c.classList.remove("on"); }
+    resolve(true);
+  }).catch(() => { pickup.text = c.textContent + " (not held: booking was down)"; pickup.note = " Mike will text you to set your pickup time."; resolve(true); });
+}); }
 $("agree").onclick = () => { $("agree").classList.toggle("on"); $("agree").classList.remove("err"); };
 $("streamOk").onclick = () => $("streamOk").classList.toggle("on");
 $("esign").onclick = () => { $("esign").classList.toggle("on"); $("esign").classList.remove("err"); };
@@ -357,12 +393,13 @@ $("form").addEventListener("submit", async e => {
   const localTicket = `${String(signed.getFullYear()).slice(2)}${z(signed.getMonth() + 1)}${z(signed.getDate())}-${z(signed.getHours())}${z(signed.getMinutes())}`;
   const data = { signedAt: signed.toISOString(), clientId: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), name: $("name").value.trim(), phone: $("phone").value.trim(), email: $("email").value.trim(), contact: chip("contact"),
     type: chip("type"), model: $("model").value.trim(), working: chip("working"), conditionNotes: $("conditionNotes").value.trim(),
-    work: $("work").value.trim(), extra: $("extra").value.trim(), signedName: $("signedName").value.trim(),
+    work: $("work").value.trim(), extra: $("extra").value.trim(), pickupTime: pickup.text, signedName: $("signedName").value.trim(),
     agree: true, streamOk: $("streamOk").classList.contains("on") ? "yes" : "no", version: version, signature: sigImage(), website: $("website").value,
     sigMethod: sigMode, esign: $("esign").classList.contains("on") };
   if (sigMode === "typed") { data.typedName = $("typedName").value.trim(); data.typedConfirm = $("typedConfirm").value.trim(); }
   if (linked) { data.invoice = linked; data.staffKey = staffKey; }
   $("submit").disabled = true; status("Sending...");
+  if (document.querySelector("#pickupTimes .chip.on")) { if (!(await bookPickup(false))) { $("submit").disabled = false; return status("Send the form when you're ready. Mike will text you about pickup.", false); } data.pickupTime = pickup.text; }
   const done = (ticket, text) => { $("form").style.display = "none"; $("doneTicket").textContent = ticket; if (text) $("doneText").textContent = text;
     $("done").style.display = ""; window.scrollTo(0, 0); };
   let out = null;
@@ -375,7 +412,7 @@ $("form").addEventListener("submit", async e => {
       return done(localTicket, "No internet right now, so your signed form is saved on this device. It uploads automatically as soon as the connection is back. Nothing else you need to do.");
     }
     if (!out.ok) throw new Error(out.error || "Something went wrong.");
-    done(out.ticket);
+    done(out.ticket); if (pickup.note) $("doneText").textContent += pickup.note;
   } catch (err) {
     status(err.message + " If it keeps failing, call or text 423-521-5694.", true);
   } finally { $("submit").disabled = false; }
@@ -384,6 +421,7 @@ $("form").addEventListener("submit", async e => {
 // fresh form without reloading, so it works with no internet too
 $("another").onclick = () => { $("form").reset(); document.querySelectorAll(".chip.on, #agree.on, #streamOk.on, #esign.on").forEach(x => x.classList.remove("on")); setMode("drawn");
   document.querySelectorAll(".err").forEach(x => x.classList.remove("err")); $("sigClear").click(); penSeen = false; status(""); unlink();
+  $("pickupTimes").innerHTML = ""; $("pickupAsk").innerHTML = ""; pickup = { text: "", booked: "", note: "" }; pickMsg("Free pickup within 50 miles of Dalton. Only open times are shown. Mike texts you to confirm.");
   $("done").style.display = "none"; $("form").style.display = ""; window.scrollTo(0, 0); };
 })();
 </script>
