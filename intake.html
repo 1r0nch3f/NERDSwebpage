@@ -310,7 +310,7 @@ function bookPickup(acceptFee){ return new Promise(resolve => {
   const c = document.querySelector("#pickupTimes .chip.on"); if (!c) return resolve(true);
   if (pickup.booked === c.dataset.start) return resolve(true);   // already held on an earlier try
   const body = { kind: "pickup", start: c.dataset.start, name: $("name").value.trim(), phone: $("phone").value.trim(), email: $("email").value.trim(),
-    address: $("pickupAddr").value.trim(), need: ("Repair form: " + $("model").value.trim() + ". " + $("work").value.trim()).slice(0, 400), website: $("website").value };
+    address: $("pickupAddr").value.trim(), need: ("Repair form: " + $("model").value.trim() + ". " + $("work").value.trim()).slice(0, 400), website: $("website").value, via: "intake" };
   if (acceptFee) body.accept_fee = true;
   fetch(BOOK_API + "/api/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json()).then(j => {
     if (j.needs_ok) {   // trip fee: nothing is held until they agree
