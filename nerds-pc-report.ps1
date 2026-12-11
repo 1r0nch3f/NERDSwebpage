@@ -630,6 +630,180 @@ foreach ($p in "$env:APPDATA\Vortex", "$env:LOCALAPPDATA\ModOrganizer", "$env:AP
 }
 if ($modHits) { $modHits | Select-Object -Unique -First 40 | ForEach-Object { W $_ } } else { W '  (none found)' }
 
+Step 'Audio and microphones'
+Section 'AUDIO AND MICROPHONES'
+# Added 2026-12-11 (a streamer's mic problems + lag). Read-only: lists the recording and playback devices,
+# which ones Windows uses by default, their level / mute / format / effects, mic privacy, audio drivers and
+# audio software. Never records or listens to any sound.
+$nerdsAudioOk = $false
+try {
+    Add-Type -ErrorAction Stop -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class NerdsMMDeviceEnumerator {}
+[Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface INerdsMMDeviceEnumerator {
+    int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+    int GetDefaultAudioEndpoint(int dataFlow, int role, out INerdsMMDevice device);
+    int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out INerdsMMDevice device);
+}
+[Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface INerdsMMDevice {
+    int Activate(ref Guid iid, int clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object iface);
+    int OpenPropertyStore(int access, out IntPtr store);
+    int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+    int GetState(out int state);
+}
+[Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface INerdsEndpointVolume {
+    int RegisterControlChangeNotify(IntPtr n);
+    int UnregisterControlChangeNotify(IntPtr n);
+    int GetChannelCount(out uint c);
+    int SetMasterVolumeLevel(float l, ref Guid g);
+    int SetMasterVolumeLevelScalar(float l, ref Guid g);
+    int GetMasterVolumeLevel(out float l);
+    int GetMasterVolumeLevelScalar(out float l);
+    int SetChannelVolumeLevel(uint n, float l, ref Guid g);
+    int SetChannelVolumeLevelScalar(uint n, float l, ref Guid g);
+    int GetChannelVolumeLevel(uint n, out float l);
+    int GetChannelVolumeLevelScalar(uint n, out float l);
+    int SetMute([MarshalAs(UnmanagedType.Bool)] bool m, ref Guid g);
+    int GetMute([MarshalAs(UnmanagedType.Bool)] out bool m);
+}
+public static class NerdsAudio {
+    // flow: 0 = playback, 1 = recording. role: 0 = default, 2 = default communications. Read-only.
+    public static string DefaultId(int flow, int role) {
+        try {
+            var e = (INerdsMMDeviceEnumerator)(new NerdsMMDeviceEnumerator());
+            INerdsMMDevice d;
+            if (e.GetDefaultAudioEndpoint(flow, role, out d) != 0 || d == null) return null;
+            string id; d.GetId(out id); return id;
+        } catch { return null; }
+    }
+    // Returns "level%|muted" for an endpoint id, or null.
+    public static string LevelMute(string id) {
+        try {
+            var e = (INerdsMMDeviceEnumerator)(new NerdsMMDeviceEnumerator());
+            INerdsMMDevice d;
+            if (e.GetDevice(id, out d) != 0 || d == null) return null;
+            Guid iid = typeof(INerdsEndpointVolume).GUID; object o;
+            if (d.Activate(ref iid, 23, IntPtr.Zero, out o) != 0 || o == null) return null;
+            var v = (INerdsEndpointVolume)o; float l; bool m;
+            v.GetMasterVolumeLevelScalar(out l); v.GetMute(out m);
+            return ((int)Math.Round(l * 100)).ToString() + "|" + (m ? "MUTED" : "not muted");
+        } catch { return null; }
+    }
+}
+'@
+    $nerdsAudioOk = $true
+} catch { W "  (could not read the default devices: $($_.Exception.Message))" }
+
+$defRec = $null; $defRecComm = $null; $defPlay = $null; $defPlayComm = $null
+if ($nerdsAudioOk) {
+    $defRec = [NerdsAudio]::DefaultId(1, 0); $defRecComm = [NerdsAudio]::DefaultId(1, 2)
+    $defPlay = [NerdsAudio]::DefaultId(0, 0); $defPlayComm = [NerdsAudio]::DefaultId(0, 2)
+}
+$stateName = @{ 1 = 'ACTIVE'; 2 = 'DISABLED'; 4 = 'NOT PRESENT'; 8 = 'UNPLUGGED' }
+$pkName = '{a45c254e-df1c-4efd-8020-67d146a850e0},2'     # e.g. "Microphone"
+$pkIface = '{b3f8fa53-0004-438e-9003-51a46e139bfc},6'    # e.g. "Maono DGM20"
+$pkFormat = '{f19f064d-082c-4e27-bc73-6882a1bb8e4c},0'   # shared-mode format
+$pkNoFx = '{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5'     # 1 = audio enhancements turned off
+function Get-NerdsEndpoints([string]$flow, [string]$prefix) {
+    $root = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\$flow"
+    Get-ChildItem $root -EA 0 | ForEach-Object {
+        $k = Get-ItemProperty $_.PSPath -EA 0
+        $p = Get-ItemProperty (Join-Path $_.PSPath 'Properties') -EA 0
+        if (-not $p) { return }
+        $id = "$prefix.$($_.PSChildName)"
+        $fmt = ''
+        $b = $p.$pkFormat
+        if ($b -is [byte[]] -and $b.Length -ge 16) {
+            $o = $(if ($b[0] -eq 0x41 -and $b.Length -ge 24) { 8 } else { 0 })
+            $ch = [BitConverter]::ToUInt16($b, $o + 2); $hz = [BitConverter]::ToUInt32($b, $o + 4)
+            $bits = $(if ($b.Length -ge $o + 16) { [BitConverter]::ToUInt16($b, $o + 14) } else { 0 })
+            if ($hz -ge 8000 -and $hz -le 768000) { $fmt = "{0} ch, {1} bit, {2} Hz" -f $ch, $bits, $hz }
+        }
+        $noFx = $p.$pkNoFx
+        if ($noFx -is [byte[]]) { $noFx = $(if ($noFx.Length -ge 9) { $noFx[8] } else { $noFx[0] }) }
+        $fxp = Get-ItemProperty (Join-Path $_.PSPath 'FxProperties') -EA 0
+        $hasFx = [bool]($fxp -and @($fxp.PSObject.Properties | Where-Object { $_.Name -match '^\{' }).Count)
+        [pscustomobject]@{
+            Id = $id; State = [int]$k.DeviceState
+            Name = ("{0} ({1})" -f $p.$pkName, $p.$pkIface).Replace(' ()', '')
+            Format = $fmt
+            Effects = $(if (-not $hasFx) { 'no driver effects' } elseif ($noFx -eq 1) { 'driver effects present, turned OFF' } else { 'driver effects ON' })
+        }
+    }
+}
+foreach ($pass in @(@('Capture', '{0.0.1.00000000}', 'RECORDING devices (microphones)', $defRec, $defRecComm),
+                    @('Render', '{0.0.0.00000000}', 'PLAYBACK devices (speakers / headphones)', $defPlay, $defPlayComm))) {
+    W ''
+    W "$($pass[2]):"
+    $eps = @(Get-NerdsEndpoints $pass[0] $pass[1] | Where-Object { $_.State -in 1, 2, 8 } | Sort-Object State, Name)
+    if (-not $eps) { W '  (none found)'; continue }
+    foreach ($e in $eps) {
+        $tags = @()
+        if ($e.Id -eq $pass[3]) { $tags += 'DEFAULT' }
+        if ($e.Id -eq $pass[4]) { $tags += 'DEFAULT FOR CALLS' }
+        $lm = $(if ($nerdsAudioOk -and $e.State -eq 1) { [NerdsAudio]::LevelMute($e.Id) })
+        $lvl = $(if ($lm) { $x = $lm.Split('|'); "level $($x[0])%, $($x[1])" } else { '' })
+        W ("  [{0}] {1}{2}" -f $stateName[$e.State], $e.Name, $(if ($tags) { '   <- ' + ($tags -join ', ') } else { '' }))
+        $det = @($lvl, $(if ($e.Format) { "format $($e.Format)" }), $e.Effects) | Where-Object { $_ }
+        W ("      {0}" -f ($det -join ' | '))
+        if ($pass[0] -eq 'Capture' -and $e.State -eq 1 -and $lm) {
+            $x = $lm.Split('|')
+            if ($x[1] -eq 'MUTED') { W '      NOTE: this microphone is muted in Windows.' }
+            elseif ([int]$x[0] -lt 30) { W '      NOTE: the Windows level for this microphone is low (under 30%).' }
+        }
+    }
+    $off = @(Get-NerdsEndpoints $pass[0] $pass[1] | Where-Object { $_.State -eq 4 }).Count
+    if ($off) { W "  ($off more remembered but not connected right now)" }
+}
+$recActive = @(Get-NerdsEndpoints 'Capture' '{0.0.1.00000000}' | Where-Object { $_.State -eq 1 })
+if ($nerdsAudioOk -and -not $defRec) { W ''; W '  NOTE: Windows has no default microphone set.' }
+if ($recActive.Count -gt 1 -and $defRec -and $defRecComm -and $defRec -ne $defRecComm) { W ''; W '  NOTE: the default microphone and the default microphone for calls are different devices (Discord and some apps use the calls one).' }
+
+W ''
+W 'Microphone privacy (Settings > Privacy > Microphone):'
+$micKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
+$pm = (Get-ItemProperty "HKLM:\$micKey" -EA 0).Value; $pu = (Get-ItemProperty "HKCU:\$micKey" -EA 0).Value; $pn = (Get-ItemProperty "HKCU:\$micKey\NonPackaged" -EA 0).Value
+W ("  Microphone access on this PC : {0}" -f $(if ($pm -eq 'Deny') { 'OFF  <- no app can use the mic' } else { 'on' }))
+W ("  Apps can use the microphone  : {0}" -f $(if ($pu -eq 'Deny') { 'OFF  <- Store apps blocked' } else { 'on' }))
+W ("  Desktop apps can use the mic : {0}" -f $(if ($pn -eq 'Deny') { 'OFF  <- OBS, Discord, games blocked' } else { 'on' }))
+$micApps = @()
+foreach ($hive in "HKCU:\$micKey\NonPackaged", "HKCU:\$micKey") {
+    Get-ChildItem $hive -EA 0 | Where-Object { $_.PSChildName -ne 'NonPackaged' } | ForEach-Object {
+        $q = Get-ItemProperty $_.PSPath -EA 0
+        if (-not $q.LastUsedTimeStart) { return }
+        $app = $_.PSChildName -replace '#', '\'
+        $app = $(if ($app -match '\\([^\\]+)$') { $Matches[1] } else { $app -replace '_[a-z0-9]{13}$', '' })
+        $micApps += [pscustomobject]@{ App = $app; LastUsed = [DateTime]::FromFileTime([int64]$q.LastUsedTimeStart); Now = ($q.LastUsedTimeStop -eq 0); Blocked = ($q.Value -eq 'Deny') }
+    }
+}
+if ($micApps) {
+    W '  Apps that used the mic, as Windows recorded it (most recent first):'
+    $micApps | Sort-Object LastUsed -Descending | Group-Object App | ForEach-Object { $_.Group[0] } | Select-Object -First 12 | ForEach-Object {
+        W ("    {0,-34} {1:yyyy-MM-dd HH:mm}{2}{3}" -f $_.App, $_.LastUsed, $(if ($_.Now) { '  IN USE NOW' }), $(if ($_.Blocked) { '  BLOCKED' }))
+    }
+}
+$duck = (Get-ItemProperty 'HKCU:\Software\Microsoft\Multimedia\Audio' -EA 0).UserDuckingPreference
+W ("  Lower other sounds during calls: {0}" -f $(switch ($duck) { 0 { 'mute all other sounds' } 2 { 'reduce by 50%' } 3 { 'do nothing' } default { 'reduce by 80% (Windows default)' } }))
+
+W ''
+W 'Audio drivers:'
+T (Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceClass -eq 'MEDIA' -and $_.DeviceName } | Sort-Object DeviceName -Unique |
+   Select-Object @{n='Device';e={$_.DeviceName}}, @{n='Maker';e={$_.Manufacturer}}, @{n='Version';e={$_.DriverVersion}}, @{n='Date';e={ if ($_.DriverDate) { ([datetime]$_.DriverDate).ToString('yyyy-MM-dd') } }})
+
+W ''
+W 'Audio software running (effects, mixers, noise removal, device suites):'
+$audioPat = 'Nahimic|A-Volute|SonicStudio|Sonic Studio|SteelSeries|Sonar|NVIDIA Broadcast|Krisp|voicemeeter|VoiceMeeter|WaveLink|Wave Link|GoXLR|Razer|THX|Dolby|DTS|MaxxAudio|Waves|RtkAudUService|RtkUWP|Realtek Audio Console|lghub|LGHUB|iCUE|Corsair|Voicemod|Elgato|HyperX NGENUITY|NGenuity|Audient|Focusrite|Equalizer APO|FxSound|Boom3D|Sound Blaster|Creative'
+$aProcs = @(Get-Process | Where-Object { $_.ProcessName -match $audioPat -or $_.Description -match $audioPat } | Sort-Object ProcessName -Unique)
+$aProc = $aProcs | ForEach-Object { $dsc = "$($_.Description)".Trim(); $(if ($dsc -and $dsc -ne $_.ProcessName) { "$dsc ($($_.ProcessName))" } else { $_.ProcessName }) }
+$aSvc = Get-Service | Where-Object { $_.Status -eq 'Running' -and ($_.Name -match $audioPat -or $_.DisplayName -match $audioPat) -and ($aProcs.ProcessName -notcontains $_.Name) } | ForEach-Object { "service: $($_.DisplayName)" }
+$aAll = @($aProc) + @($aSvc) | Where-Object { $_ } | Select-Object -Unique -First 25
+if ($aAll) { $aAll | ForEach-Object { W "  $_" } } else { W '  (none found)' }
+if (($aAll -join ' ') -match 'Nahimic|A-Volute') { W '  NOTE: Nahimic is running. It is preinstalled on many prebuilts and is a common cause of mic problems and stutter.' }
+
 Section 'STREAMING: GPU LOAD, CAMERAS, OBS / STREAMLABS'
 # Added 2026-11-02 (a streamer's GPU overloads and the camera won't run while live). The rest of the report is a
 # snapshot; this shows what the GPU is doing right now, who has the camera, and how OBS is set up.
