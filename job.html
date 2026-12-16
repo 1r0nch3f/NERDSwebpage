@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>NERDS Repair Ticket</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Open Sans',Arial,sans-serif;background:#0e0e10;color:#e6e6e6;line-height:1.6}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+.top{display:flex;align-items:center;gap:12px}
+.top img{width:56px;height:56px}
+.brand{font-size:26px;font-weight:800;color:#fff;line-height:1.1}
+.brand small{display:block;font-size:13px;font-weight:600;color:#aaa}
+.card{background:#17181c;border:1px solid #2a2c31;border-radius:10px;padding:16px 18px;margin-top:16px}
+h1{font-size:28px;color:#fff;margin-top:18px}
+h2{font-size:17px;color:#fff;margin-bottom:6px}
+.muted{color:#9a9a9a;font-size:14px}
+.cta{display:block;text-align:center;background:#e53935;color:#fff;font-weight:700;text-decoration:none;padding:14px;border-radius:8px;margin-top:12px;font-size:17px}
+#staff{display:none;border-color:#3a4a6b;background:#141a26}
+#staff a{color:#8fb6ff;word-break:break-word}
+#staff li{font-size:14px;margin-left:18px}
+#staff p{margin-bottom:6px}
+.foot{text-align:center;color:#666;font-size:12px;margin-top:24px}
+</style>
+</head>
+<body>
+<!-- Job ticket QR target (2026-12-16). Public view says only that the device is in for service; a device holding the
+     intake staff key gets the job details from the intake Apps Script (action 'job'). No customer data in this file. -->
+<div class="wrap">
+<div class="top"><img src="assets/nerds-mascot-icon.png" alt="NERDS mascot"><div class="brand">NERDS<small>Computer Repair &middot; Dalton, GA</small></div></div>
+<h1 id="title">Repair ticket</h1>
+<div class="card" id="staff"><h2>Staff: job file</h2><div id="staffBody" class="muted">Loading...</div></div>
+<div class="card" id="pub"><h2>This device is in for service at NERDS</h2>
+<p>It is tagged so it and its parts stay together while we work on it. Questions about your repair? Text us with the ticket number.</p>
+<a class="cta" id="sms" href="sms:4235215694">Text 423-521-5694</a>
+<p class="muted" style="text-align:center;margin-top:10px">Or call 423-521-5694 &middot; <a href="https://chattnerds.com" style="color:#fff">chattnerds.com</a></p></div>
+<p class="foot">NERDS Computer Repair &middot; Dalton, GA</p>
+</div>
+<script>
+(function(){
+  var t=decodeURIComponent((location.hash||"").replace(/^#/,""));
+  if(!/^\d{6}-\d{4}(-\d+)?$/.test(t)){document.getElementById("title").textContent="Repair ticket";return;}
+  document.getElementById("title").textContent="Ticket "+t;
+  document.getElementById("sms").href="sms:4235215694?body="+encodeURIComponent("Ticket "+t+": ");
+  var k=null; try{k=JSON.parse(localStorage.getItem("nerds-intake-staff"));}catch(e){}
+  if(!k) return;
+  var box=document.getElementById("staff"), body=document.getElementById("staffBody"); box.style.display="block";
+  document.getElementById("pub").style.display="none";
+  function a(u,x){var e=document.createElement("a");e.href=u;e.target="_blank";e.rel="noopener";e.textContent=x;return e;}
+  fetch("https://script.google.com/macros/s/AKfycbzqGCV-UyLkc7i21g9asXxy0IEkttDMIxyvRsW34JCUlV_E6hOeNYk_3IPpu1hkyCRxRA/exec",
+    {method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"job",staffKey:k,ticket:t})})
+  .then(function(r){return r.json();}).then(function(d){
+    body.textContent=""; if(!d.ok){body.textContent=d.error||"Lookup failed.";return;}
+    if(d.job){
+      [[d.job.name,d.job.phone].filter(Boolean).join(" \u00b7 "), d.job.model, d.job.work, d.job.submitted?"In: "+d.job.submitted:""]
+        .forEach(function(s){if(s){var p=document.createElement("p");p.textContent=s;p.style.color="#e6e6e6";body.appendChild(p);}});
+    } else { var p=document.createElement("p");p.textContent="No intake row found for this ticket.";body.appendChild(p); }
+    var ul=document.createElement("ul");
+    function add(n){var li=document.createElement("li");li.appendChild(n);ul.appendChild(li);}
+    if(d.job&&d.job.pdf) add(a(d.job.pdf,"Signed intake PDF"));
+    if(d.job&&d.job.invoiceLink) add(a(d.job.invoiceLink,"Invoice "+(d.job.invoice||"")+" ("+(d.job.invoiceStatus||"")+")"));
+    if(d.folder) add(a(d.folder,"Job folder: "+d.folderName));
+    (d.files||[]).forEach(function(f){add(a(f.url,f.name));});
+    body.appendChild(ul);
+  }).catch(function(){body.textContent="Could not reach the job lookup.";});
+})();
+</script>
+</body>
+</html>
