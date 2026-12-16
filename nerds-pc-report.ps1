@@ -867,7 +867,10 @@ $liveApps = Get-Process | Where-Object { $_.ProcessName -match '^(obs64|obs32|ob
 W ("Streaming / camera apps running during this report: {0}" -f $(if ($liveApps) { $liveApps -join ', ' } else { 'none (GPU numbers below are NOT from a live stream)' }))
 W ''
 W 'GPU load, 30-second sample (per graphics adapter; only means something if the game and OBS were running):'
-$gs = Get-Counter -Counter '\GPU Engine(*)\Utilization Percentage', '\GPU Adapter Memory(*)\Dedicated Usage' -SampleInterval 2 -MaxSamples 15
+# CPU counters ride in the same Get-Counter call (2026-12-16, Mike: "test cpu stress like gpu during streaming or gaming"),
+# so the CPU and GPU numbers come from the exact same 30 seconds. A bad or missing counter path does not stop the others.
+$gs = Get-Counter -Counter '\GPU Engine(*)\Utilization Percentage', '\GPU Adapter Memory(*)\Dedicated Usage', '\Processor(*)\% Processor Time', '\Process(*)\% Processor Time' -SampleInterval 2 -MaxSamples 15
+$avg3d = $null; $cpuTot = New-Object System.Collections.ArrayList; $cpuBusy = New-Object System.Collections.ArrayList; $coreSum = @{}; $procCpu = @{}
 if ($gs) {
     $typeVals = @{}   # "luid|engtype" -> per-sample % (busiest engine of that type)
     $procSum = @{}    # "pid|engtype" -> summed %
@@ -875,7 +878,7 @@ if ($gs) {
     $n = 0
     foreach ($s in $gs) {
         $n++
-        $engSum = @{}; $engKey = @{}
+        $engSum = @{}; $engKey = @{}; $sBusy = -1
         foreach ($c in $s.CounterSamples) {
             if ($c.InstanceName -match '^pid_(\d+)_luid_(0x[0-9a-f]+_0x[0-9a-f]+)_phys_(\d+)_eng_(\d+)_engtype_(.*)$') {
                 $procId = $Matches[1]; $luid = $Matches[2]; $t = $(if ($Matches[5]) { $Matches[5] } else { 'other' })
@@ -884,25 +887,32 @@ if ($gs) {
                 $procSum["$procId|$t"] = [double]$procSum["$procId|$t"] + $c.CookedValue
             } elseif ($c.InstanceName -match '^luid_(0x[0-9a-f]+_0x[0-9a-f]+)_phys') {
                 $luid = $Matches[1]; if ($c.CookedValue -gt [double]$vramPeak[$luid]) { $vramPeak[$luid] = $c.CookedValue }
+            } elseif ($c.Path -match '\\processor\(([^)]+)\)\\% processor time$') {
+                if ($Matches[1] -eq '_total') { [void]$cpuTot.Add([math]::Min(100, $c.CookedValue)) }
+                else { $v = [math]::Min(100, $c.CookedValue); $coreSum[$Matches[1]] = [double]$coreSum[$Matches[1]] + $v; if ($v -gt $sBusy) { $sBusy = $v } }
+            } elseif ($c.Path -match '\\process\(([^)]+)\)\\% processor time$') {
+                $pn = $Matches[1] -replace '#\d+$', ''
+                if ($pn -notin '_total', 'idle') { $procCpu[$pn] = [double]$procCpu[$pn] + $c.CookedValue }
             }
         }
+        if ($sBusy -ge 0) { [void]$cpuBusy.Add($sBusy) }
         $perType = @{}
-        foreach ($k in $engSum.Keys) { $v = [math]::Min(100, $engSum[$k]); if ($v -gt [double]$perType[$engKey[$k]]) { $perType[$engKey[$k]] = $v } }
-        foreach ($tk in $perType.Keys) { if (-not $typeVals[$tk]) { $typeVals[$tk] = New-Object System.Collections.ArrayList }; [void]$typeVals[$tk].Add($perType[$tk]) }
+        foreach ($k in $engSum.Keys) { $v = [math]::Min(100, $engSum[$k]); if (-not $perType.ContainsKey($engKey[$k]) -or $v -gt [double]$perType[$engKey[$k]]) { $perType[$engKey[$k]] = $v } }   # -or: an idle (0%) engine still counts, so idle adapters print
+        foreach ($tk in $perType.Keys) { if (-not $typeVals.ContainsKey($tk)) { $typeVals[$tk] = New-Object System.Collections.ArrayList }; [void]$typeVals[$tk].Add($perType[$tk]) }
     }
     $luids = @($typeVals.Keys | ForEach-Object { ($_ -split '\|')[0] } | Sort-Object -Unique | Sort-Object { -[double]$vramPeak[$_] })
     foreach ($l in $luids) {
         W ("  Adapter {0}  (dedicated VRAM in use, peak {1:N1} GB)" -f $l, ([double]$vramPeak[$l] / 1GB))
         foreach ($t in '3D', 'VideoEncode', 'VideoDecode', 'Compute', 'Copy') {
             $vals = $typeVals["$l|$t"]
-            if (-not $vals) { continue }
+            if ($null -eq $vals) { continue }   # not -not: a list holding a single 0 reads as false
             $avg = ($vals | Measure-Object -Average).Average * $vals.Count / $n   # samples where the engine was idle count as 0
             $peak = ($vals | Measure-Object -Maximum).Maximum
             W ("    {0,-12} average {1,3:N0}%   peak {2,3:N0}%" -f $t, $avg, $peak)
         }
     }
     $main = $luids | Select-Object -First 1
-    if ($main -and $typeVals["$main|3D"]) {
+    if ($main -and $typeVals.ContainsKey("$main|3D")) {
         $peak3d = ($typeVals["$main|3D"] | Measure-Object -Maximum).Maximum
         $avg3d = ($typeVals["$main|3D"] | Measure-Object -Average).Average * $typeVals["$main|3D"].Count / $n
         if ($avg3d -ge 90) { W ("NOTE: main GPU 3D engine averaged {0:N0}% (peak {1:N0}%). It is maxed out: OBS and the camera are starved. Cap the game's FPS." -f $avg3d, $peak3d) }
@@ -917,6 +927,27 @@ if ($gs) {
     $top = @($top | Group-Object Process, Engine | ForEach-Object { [pscustomobject]@{ Process = $_.Group[0].Process; Engine = $_.Group[0].Engine; Avg = ($_.Group | Measure-Object Avg -Sum).Sum } } |
         Where-Object { $_.Avg -ge 0.5 } | Sort-Object Avg -Descending | Select-Object -First 10)
     if ($top) { $top | ForEach-Object { W ("    {0,5:N1}%  {1,-12} {2}" -f $_.Avg, $_.Engine, $_.Process) } } else { W '    (nothing using the GPU)' }
+    W ''
+    W 'CPU load, same 30-second sample:'
+    if ($cpuTot.Count) {
+        $lp = [Environment]::ProcessorCount
+        $tAvg = ($cpuTot | Measure-Object -Average).Average; $tPeak = ($cpuTot | Measure-Object -Maximum).Maximum
+        $bAvg = ($cpuBusy | Measure-Object -Average).Average; $bPeak = ($cpuBusy | Measure-Object -Maximum).Maximum
+        W ("  Whole CPU ({0} threads)  average {1,3:N0}%   peak {2,3:N0}%" -f $lp, $tAvg, $tPeak)
+        W ("  Busiest thread each moment  average {0,3:N0}%   peak {1,3:N0}%   (games often stall on one maxed thread while the total looks low)" -f $bAvg, $bPeak)
+        $hot = $coreSum.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1
+        if ($hot) { W ("  Most loaded logical CPU over the sample: #{0}, average {1:N0}%" -f $hot.Key, ($hot.Value / $cpuTot.Count)) }
+        W '  Top CPU users during the sample (% of the whole CPU):'
+        $tc = @($procCpu.GetEnumerator() | ForEach-Object { [pscustomobject]@{ Process = $_.Key; Pct = $_.Value / $cpuTot.Count / $lp } } | Where-Object { $_.Pct -ge 0.5 } | Sort-Object Pct -Descending | Select-Object -First 8)
+        if ($tc) { $tc | ForEach-Object { W ("    {0,5:N1}%  {1}" -f $_.Pct, $_.Process) } } else { W '    (nothing using the CPU)' }
+        # Bottleneck read. Thresholds: GPU 3D 95%+ = GPU is the limit; GPU under 85% with a thread pinned at 90%+ = CPU is the limit.
+        $vNote = $(if (-not $env:NERDS_REPORT_STREAM) { ' (streaming mode was off, so this is only meaningful if a game was running)' } else { '' })
+        if ($null -eq $avg3d -or $avg3d -lt 5) { W "BOTTLENECK: no game load on the graphics card during the sample, so no read (was a game running?).$vNote" }
+        elseif ($avg3d -ge 95) { W ("BOTTLENECK: GPU-limited. Graphics card 3D averaged {0:N0}% while the busiest CPU thread averaged {1:N0}%. A faster graphics card (or lower resolution/settings) raises fps; a faster CPU would not.{2}" -f $avg3d, $bAvg, $vNote) }
+        elseif ($avg3d -lt 85 -and ($bAvg -ge 90 -or $tAvg -ge 90)) { W ("BOTTLENECK: CPU-limited. Graphics card 3D only averaged {0:N0}% while the busiest CPU thread averaged {1:N0}% (whole CPU {2:N0}%). The CPU cannot feed the card; a faster CPU raises fps.{3}" -f $avg3d, $bAvg, $tAvg, $vNote) }
+        elseif ($avg3d -lt 85) { W ("BOTTLENECK: no clear limit. Graphics card 3D {0:N0}%, busiest CPU thread {1:N0}%. Usually an fps cap, V-Sync, or the game engine itself; check the in-game frame limit.{2}" -f $avg3d, $bAvg, $vNote) }
+        else { W ("BOTTLENECK: near the GPU limit. Graphics card 3D {0:N0}%, busiest CPU thread {1:N0}%. Mostly GPU-bound; a CPU upgrade would add little.{2}" -f $avg3d, $bAvg, $vNote) }
+    } else { W '  (CPU performance counters not available)' }
 } else { W '  (GPU performance counters not available)' }
 $smi = Join-Path $env:SystemRoot 'System32\nvidia-smi.exe'
 if (Test-Path $smi) {
