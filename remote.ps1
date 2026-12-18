@@ -14,7 +14,9 @@ $ProgressPreference = 'SilentlyContinue'
 $Server   = 'nerdsremote.duckdns.org'
 $Key      = 'Bpv131D6wAsqpv12yHksQLEzkUeLTBxXjZoGW+WXH4Y='
 $Fallback = '1.5.0'
-$Checkin  = 'https://formspree.io/f/xrewykkv'
+$Checkin  = 'https://formspree.io/f/xrewykkv'   # backup only, if the NAS doesn't answer
+$NasCheckin = 'https://checkin.nerdsremote.duckdns.org/checkin'   # NERDS NAS receiver (2026-12-17)
+$NasTag   = 'sAZ9YFFx2d3nYJu8W_vCq0zt'
 $Rd       = Join-Path $env:ProgramFiles 'RustDesk\rustdesk.exe'
 
 function Say([string]$m, [string]$c = 'White') { Write-Host $m -ForegroundColor $c }
@@ -43,6 +45,8 @@ function Get-RdId {
 }
 
 function Send-Checkin($id, $pw, $action) {
+    $nas = @{ computer = $env:COMPUTERNAME; user = $env:USERNAME; id = "$id"; password = $pw; action = $action; time = (Get-Date -Format 'yyyy-MM-dd h:mm tt') } | ConvertTo-Json
+    try { $r = Invoke-RestMethod $NasCheckin -Method Post -Body $nas -ContentType 'application/json' -Headers @{ 'X-NERDS-Tag' = $NasTag } -TimeoutSec 20; if ($r.ok) { return $true } } catch { }
     $body = @{
         _subject = "NERDS Remote: $env:COMPUTERNAME - ID $id"
         name     = 'NERDS Remote Support check-in'
