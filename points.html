@@ -639,7 +639,7 @@
     el.sViewers.textContent = num(rows.length);
     el.sRedeems.textContent = num(s.qualifiedCount || 0);
     var head = '<div class="empty" style="padding:10px 0">Season ' + esc(String(s.n || 1)) +
-      ': top ' + top + ' by win % (' + min + '+ fights) make the <b>King of the Bots</b> finale.' +
+      ': top ' + top + (s.beltsFirst ? ' by belts, then win %' : ' by win %') + ' (' + min + '+ fights) make the <b>King of the Bots</b> finale.' +
       (s.qualifiedCount < Math.min(top, rows.length) ? ' Open spots go to the next best under ' + min + ' fights (backfill).' : '') + '</div>';
     if (!rows.length) {
       el.board.innerHTML = head + '<div class="empty">No fights this season yet.<br>Redeem Robot Fight and call someone out with @name.</div>';
@@ -662,7 +662,7 @@
           '<div class="rank">' + r.rank + '</div>' +
           '<div class="who">' +
             '<div class="name">' + esc(r.userName) + (r.rank <= top ? ' <span style="color:#FFC23D">&#9733;</span>' : '') + '</div>' +
-            '<div class="redeems">' + num(r.wins) + '-' + num(r.losses) + ' &middot; ' + num(r.fights) + ' fight' + (r.fights === 1 ? '' : 's') +
+            '<div class="redeems">' + (s.beltsFirst ? num(r.belts || 0) + ' belt' + (r.belts === 1 ? '' : 's') + ' &middot; ' : '') + num(r.wins) + '-' + num(r.losses) + ' &middot; ' + num(r.fights) + ' fight' + (r.fights === 1 ? '' : 's') +
               (need > 0 ? ' &middot; ' + need + ' to qualify' : '') + '</div>' +
           '</div>' +
           '<div class="points">' + r.pct + '<span>win %</span></div>' +
