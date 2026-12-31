@@ -36,8 +36,9 @@ if (-not $Nested) {
     if ($stream) {
         Write-Host ''
         Say 'OK. Now open your game and OBS (or Streamlabs), turn your camera on, and play like normal.' 'Yellow'
-        Say 'Take your time. You do NOT need to come back to this window: the report waits for your' 'Yellow'
-        Say 'game (up to 10 minutes), measures it, and sends itself to Mike when it is done.' 'Yellow'
+        Say 'Take your time: the report waits for your game (up to 10 minutes) and measures it while you play.' 'Yellow'
+        Say 'In about 5 minutes you will hear 3 beeps. Then END YOUR STREAM, CLOSE THE GAME AND OBS, and the' 'Yellow'
+        Say 'full PC test runs (5 to 10 minutes). It never starts while OBS or the game is still open.' 'Yellow'
     }
 }
 
@@ -66,7 +67,7 @@ function Send-File([string]$path, [string]$name = '') {
 }
 
 Write-Host ''
-Say 'Collecting the PC report and testing the parts (read-only, 8-12 minutes)...' 'Cyan'
+Say $(if ($stream) { 'Collecting the PC report and testing the parts (read-only, 15-25 minutes)...' } else { 'Collecting the PC report and testing the parts (read-only, 8-12 minutes)...' }) 'Cyan'
 $env:NERDS_REPORT_QUIET = '1'
 Remove-Item Env:NERDS_REPORT_DEEP -ErrorAction SilentlyContinue   # Deep is always on in the core since 2026-11-09
 if ($stream) { $env:NERDS_REPORT_STREAM = '1' } else { Remove-Item Env:NERDS_REPORT_STREAM -ErrorAction SilentlyContinue }

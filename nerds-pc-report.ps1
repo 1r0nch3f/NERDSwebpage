@@ -816,9 +816,38 @@ $streamFiles = @()
 # game library folder, or any non-system process drawing on the GPU), give it 45 s to finish loading, then sample.
 # Waits up to 10 minutes; OBS/Streamlabs is waited for up to 2 more minutes after the game shows up.
 $streamWait = ''
+$obsPat = $(if ($env:NERDS_STREAM_TEST_OBS) { $env:NERDS_STREAM_TEST_OBS } else { '^(obs64|obs32|obs)$|Streamlabs' })
+$game = $null; $gameDirs = @(); $notGame = '^$'
+# What still has to be closed before the part tests may run (streaming mode, 2026-12-31): OBS / Streamlabs, the game
+# caught above, or any other game running from a game library folder.
+function StillOpen {
+    $ps = Get-Process
+    @($ps | Where-Object { $_.ProcessName -match $obsPat -or ($game -and $_.ProcessName -eq $game.ProcessName) -or
+        ($_.Path -and $_.ProcessName -notmatch $notGame -and (& { $pp = $_.Path; [bool]($gameDirs | Where-Object { $pp.StartsWith($_ + '\', [StringComparison]::OrdinalIgnoreCase) }) })) } |
+        Select-Object -ExpandProperty ProcessName -Unique)
+}
+# Graphics card temperature while they play (NVIDIA only: Windows has nothing honest for the others). Runs in a runspace
+# inside this process, so it can never be left behind if the window is closed.
+$tempLog = [hashtable]::Synchronized(@{ Run = $true; Rows = [Collections.ArrayList]::Synchronized((New-Object Collections.ArrayList)) })
+$tempPs = $null
+$smiPath = Join-Path $env:SystemRoot 'System32\nvidia-smi.exe'
+if ($env:NERDS_REPORT_STREAM -and (Test-Path $smiPath)) {
+    $tempPs = [powershell]::Create()
+    [void]$tempPs.AddScript({ param($log, $exe)
+        while ($log.Run) {
+            $l = "$(@(& $exe --query-gpu=temperature.gpu,power.draw,utilization.gpu --format=csv,noheader,nounits 2>$null)[0])"
+            if ($l -match '^\s*([\d.]+),\s*([\d.]+)?[^,]*,\s*(\d+)') { [void]$log.Rows.Add([pscustomobject]@{ At = Get-Date; Temp = [int][double]$Matches[1]; W = [double]$Matches[2]; Load = [int]$Matches[3] }) }
+            Start-Sleep -Seconds 5
+        } }).AddArgument($tempLog).AddArgument($smiPath)
+    [void]$tempPs.BeginInvoke()
+}
+function TempLine([string]$what) {
+    $r = @($tempLog.Rows.ToArray())
+    if ($r) { $m = $r | Sort-Object Temp -Descending | Select-Object -First 1
+        "{0}: highest {1} C (at {2:N0} W, {3}% load), read every 5 s for {4:N0} min" -f $what, $m.Temp, $m.W, $m.Load, [math]::Max(1, ($r[-1].At - $r[0].At).TotalMinutes) }
+}
 if ($env:NERDS_REPORT_STREAM) {
     Step 'Waiting for your game (up to 10 minutes). Open it and OBS / Streamlabs and play like normal; no need to come back here.'
-    $obsPat = $(if ($env:NERDS_STREAM_TEST_OBS) { $env:NERDS_STREAM_TEST_OBS } else { '^(obs64|obs32|obs)$|Streamlabs' })
     $maxWait = $(if ($env:NERDS_STREAM_TEST_MAX) { [int]$env:NERDS_STREAM_TEST_MAX } else { 600 })
     $settle = $(if ($env:NERDS_STREAM_TEST_SETTLE) { [int]$env:NERDS_STREAM_TEST_SETTLE } else { 45 })
     $gameDirs = @($gameRoots | Where-Object { $_ -match '\\steamapps\\common$|\\(Games|Riot Games|Epic Games|XboxGames|GOG Games)$' })
@@ -954,6 +983,7 @@ if (Test-Path $smi) {
     W '  nvidia-smi (end of sample):'
     & $smi --query-gpu=name,temperature.gpu,utilization.gpu,memory.used,memory.total,power.draw,power.limit,clocks.gr,pstate,pcie.link.gen.current,pcie.link.width.current --format=csv 2>$null | ForEach-Object { W ("    " + $_) }
 }
+$tl = TempLine '  Graphics card temperature while playing (so far)'; if ($tl) { W $tl }
 
 W ''
 W 'Cameras and capture devices:'
@@ -1243,9 +1273,33 @@ if ($env:NERDS_REPORT_QUIET) { Write-Host "PRE-TESTS: $out" }
 $testStart = Get-Date
 Section 'TESTS (built-in Windows tools; run after the rest of the report was saved)'
 $skipLoad = ''
-if ($env:NERDS_REPORT_STREAM) { $skipLoad = 'skipped: streaming mode (the game and OBS are running; a full CPU load would wreck the numbers above)' }
-elseif (-not $isAdmin) { $skipLoad = 'skipped: not run as administrator (Windows benchmarks need admin)' }
+if (-not $isAdmin) { $skipLoad = 'skipped: not run as administrator (Windows benchmarks need admin)' }
 elseif ($isLaptop -and (Get-CimInstance -Namespace root\wmi BatteryStatus | Where-Object { $_.PowerOnline -eq $false })) { $skipLoad = 'skipped: laptop is on battery. Plug it in and run the report again for the tests.' }
+# Streaming mode runs the full tests too (2026-12-31, Mike: "i want full report every time"), but never next to a live
+# stream or a game: wait until both are closed, and stop the tests if OBS or a game comes back.
+$testAbort = ''
+function Busy { if ($env:NERDS_REPORT_STREAM -and -not $script:testAbort) { $o = @(StillOpen); if ($o) { $script:testAbort = "$($o -join ', ') was opened during the tests, so they were stopped"; Step "Stopping the tests: $($o -join ', ') was opened." } }; [bool]$script:testAbort }
+if ($env:NERDS_REPORT_STREAM) {
+    if (-not $skipLoad) {
+        $maxClose = $(if ($env:NERDS_STREAM_TEST_CLOSE) { [int]$env:NERDS_STREAM_TEST_CLOSE } else { 1800 })
+        $c0 = Get-Date; $note = -999; $clear = 0
+        while ($true) {
+            $open = @(StillOpen); $el = ((Get-Date) - $c0).TotalSeconds
+            if ($open) { $clear = 0 } else { $clear++; if ($clear -ge 4) { break } }   # closed for about 10 s, so a restart or a slow exit does not slip through
+            if ($el -ge $maxClose) { $skipLoad = "not done: $($open -join ', ') still open after $([int]($maxClose / 60)) minutes"; break }
+            if ($open -and $el - $note -ge 300) {
+                if ($note -lt 0) { Step 'Got the streaming numbers. NOW CLOSE YOUR GAME AND OBS / STREAMLABS for the full PC test (about 5 to 10 minutes).'; 1..3 | ForEach-Object { [Console]::Beep(880, 250) } }
+                Step ("Waiting for you to close: {0}. The test starts by itself; it never runs while OBS is open." -f ($open -join ', '))
+                $note = $el
+            }
+            Start-Sleep -Seconds 3
+        }
+        if (-not $skipLoad) { Step 'Game and OBS are closed. Starting the full test: leave the PC alone until it says the report was sent.' }
+    }
+    $tempLog.Run = $false
+    $tl = TempLine 'Graphics card temperature while playing (whole session)'; if ($tl) { W $tl }
+    $testStart = Get-Date
+}
 if ($skipLoad) { W "CPU load test and benchmarks: $skipLoad" }
 else {
     $secs = $(if ($env:NERDS_TEST_LOAD_SECONDS) { [int]$env:NERDS_TEST_LOAD_SECONDS } else { 120 })
@@ -1261,6 +1315,7 @@ else {
     $samples = @()
     while ([DateTime]::UtcNow -lt $until) {
         Start-Sleep -Seconds 5
+        if (Busy) { foreach ($j in $burn) { $j.PS.Stop() }; break }
         $pi = Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter "Name='_Total'"
         # skip a sample that lands after the load stopped
         if ($pi -and [DateTime]::UtcNow -lt $until.AddSeconds(-1)) { $samples += [pscustomobject]@{ S = [int]((Get-Date) - $testStart).TotalSeconds; Load = [int]$pi.PercentProcessorTime; MHz = [int]($pi.ProcessorFrequency * $pi.PercentProcessorPerformance / 100) } }
@@ -1285,16 +1340,22 @@ else {
         $l = @(($o -split "`r?`n") | Where-Object { $_ -match '^>\s' -and $_ -match '\d' -and $_ -notmatch 'Run Time|Running|Dshow|Media Foundation' } | ForEach-Object { '  ' + (($_ -replace '^>\s*', '') -replace '\s{2,}', '   ').Trim() } | Select-Object -Unique)
         if ($l) { $l } else { '  (no result: ' + ((($o -split "`r?`n") | Where-Object { $_.Trim() } | Select-Object -Last 1)) + ')' }
     }
+    if (-not (Busy)) {
     Step 'Test: CPU and memory speed (Windows benchmark)'
     W ''; W 'CPU benchmark (winsat cpuformal):'; WinSat @('cpuformal') | ForEach-Object { W $_ }
     W ''; W 'Memory benchmark (winsat memformal):'; WinSat @('memformal') | ForEach-Object { W $_ }
+    }
+    if (-not (Busy)) {
     W ''; W 'Drive read speed (winsat; compare to the drive''s rated speed, a slow result = worn drive, wrong slot or PCIe lanes):'
     foreach ($d in Get-PhysicalDisk | Where-Object { $_.Size -gt 0 -and $_.BusType -ne 'USB' } | Sort-Object { [int]$_.DeviceId }) {
+        if (Busy) { break }
         Step ("Test: drive {0} read speed ({1})" -f $d.DeviceId, $d.FriendlyName)
         $seq = @(WinSat @('disk', '-seq', '-read', '-n', "$($d.DeviceId)")) -join ' ' -replace '^\s+', ''
         $ran = @(WinSat @('disk', '-ran', '-read', '-n', "$($d.DeviceId)")) -join ' ' -replace '^\s+', ''
         W ("  Drive {0} {1}:  {2}  |  {3}" -f $d.DeviceId, $d.FriendlyName, $seq, $ran)
     }
+    }
+    if (-not (Busy)) {
     # winsat d3d caps every result near 42 F/s on modern cards, so it is a works / doesn't-work check, not a speed number.
     Step 'Test: graphics card renders (a test window may flash on screen)'
     $gfx3d = @(WinSat @('d3d'))
@@ -1309,7 +1370,8 @@ else {
     W ''
     W ("GPU full-load test (heavy WebGL page in Microsoft Edge, {0} s):" -f $gsecs)
     $gpuBad = @(); $gpuPartial = ''
-    if (-not $edge) { $gpuPartial = 'Microsoft Edge not found, GPU load test skipped'; W "  skipped: $gpuPartial" }
+    if (Busy) { W '  stopped, see below' }
+    elseif (-not $edge) { $gpuPartial = 'Microsoft Edge not found, GPU load test skipped'; W "  skipped: $gpuPartial" }
     else {
         Step ("Test: graphics card at full load ({0} seconds; a black test window opens and closes by itself)" -f $gsecs)
         $gdir = Join-Path $env:TEMP 'NERDS-GPU-Test'
@@ -1354,7 +1416,7 @@ requestAnimationFrame(f);}
             '--disable-backgrounding-occluded-windows', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--force_high_performance_gpu')
         $guntil = $gstart.AddSeconds($gsecs); $gsamp = @(); $gpuLost = ''
         Start-Sleep -Seconds 6   # let the page start and ramp up (counts toward the run time)
-        while ((Get-Date) -lt $guntil) {
+        while ((Get-Date) -lt $guntil -and -not (Busy)) {
             $cs = (Get-Counter '\GPU Engine(*engtype_3D)\Utilization Percentage', '\GPU Adapter Memory(*)\Dedicated Usage' -SampleInterval 2 -MaxSamples 1).CounterSamples
             $eng = @{}; $ded = @{}
             foreach ($x in $cs) {
@@ -1413,6 +1475,8 @@ requestAnimationFrame(f);}
         W '  Check by hand: Windows cannot read the power supply voltages. To test the PSU, run a GPU stress test with HWMonitor open and watch the'
         W '  graphics card''s 8-PIN and PCIe +12V rails (NVIDIA) or the motherboard +12V: anything under 11.40 V under load = weak PSU or cable.'
     }
+    }
+    if ($testAbort) { $skipLoad = $testAbort; W ''; W "TESTS STOPPED EARLY: $testAbort. Results above are incomplete." }
 }
 
 W ''
@@ -1434,7 +1498,7 @@ $testErr = @(Get-WinEvent -FilterHashtable @{LogName='System'; StartTime=$testSt
     ($_.Level -le 2 -and $_.ProviderName -match 'nvlddmkm|amdkmdag|amdwddmg|igfx|dxgkrnl|Display') })
 W ("Errors logged during the tests (hardware errors, GPU driver resets, CPU speed limited by firmware): {0}" -f $testErr.Count)
 $testErr | Select-Object -First 10 | ForEach-Object { W ("  {0}  {1} {2}: {3}" -f $_.TimeCreated, $_.ProviderName, $_.Id, ((($_.Message -split "`r?`n") | Select-Object -First 1))) }
-W ("TESTS: {0}   ({1:N0} s)" -f $(if ($skipLoad) { 'PARTIAL, see above' } elseif ($testErr.Count -or $gpuBad) { 'PROBLEM: ' + ((@($(if ($testErr.Count) { 'errors were logged under load' })) + $gpuBad) -join '; ') + ', see above' } elseif ($gpuPartial) { "PARTIAL: CPU, memory and drives passed; $gpuPartial, see above" } else { 'PASSED: no hardware errors, no driver resets, no crash under load (CPU and GPU)' }), ((Get-Date) - $testStart).TotalSeconds)
+W ("TESTS: {0}   ({1:N0} s)" -f $(if ($testErr.Count -and $skipLoad) { 'PROBLEM: errors were logged, and the tests are PARTIAL, see above' } elseif ($skipLoad) { 'PARTIAL, see above' } elseif ($testErr.Count -or $gpuBad) { 'PROBLEM: ' + ((@($(if ($testErr.Count) { 'errors were logged under load' })) + $gpuBad) -join '; ') + ', see above' } elseif ($gpuPartial) { "PARTIAL: CPU, memory and drives passed; $gpuPartial, see above" } else { 'PASSED: no hardware errors, no driver resets, no crash under load (CPU and GPU)' }), ((Get-Date) - $testStart).TotalSeconds)
 W '--- end of report ---'
 [IO.File]::WriteAllText($out, $sb.ToString(), [Text.Encoding]::UTF8)
 if (Test-Path $zip) { Compress-Archive -Path $out -DestinationPath $zip -Update }
