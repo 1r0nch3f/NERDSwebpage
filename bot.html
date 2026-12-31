@@ -12,12 +12,12 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NERDS Paint Shop | Coming Soon</title>
-<meta name="description" content="Design your own robot for NERDS Fight Night on Twitch. The paint shop opens Monday, January 4.">
+<title>Paint Your Bot | NERDS Fight Night</title>
+<meta name="description" content="Design your robot for NERDS Fight Night on Twitch. Pick the colors, finish and pattern, then paste your paint code in chat.">
 <link rel="canonical" href="https://www.chattnerds.com/bot">
-<meta property="og:title" content="NERDS Paint Shop: coming soon">
-<meta property="og:description" content="Design your own Fight Night robot. Tap for a look inside. Opens Monday, January 4.">
-<meta property="og:image" content="https://www.chattnerds.com/assets/og-paint-shop.jpg">
+<meta property="og:title" content="Paint Your Bot | NERDS Fight Night">
+<meta property="og:description" content="Pick your robot's colors, finish and pattern, then paste your code in Twitch chat.">
+<meta property="og:image" content="https://www.chattnerds.com/assets/og-card.jpg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap">
 <style>
 body{margin:0}html body{background:#0b0c0f url(assets/shop-wall.jpg) center top/cover fixed!important}.pb *{box-sizing:border-box}.pb a{color:#5fdcee}
@@ -67,14 +67,6 @@ body{margin:0}html body{background:#0b0c0f url(assets/shop-wall.jpg) center top/
 .pb-shut p{color:#e6e8ee;line-height:1.6;max-width:66ch;margin:18px 0 0}
 @media(prefers-reduced-motion:reduce){.pb-door{transition:none}}
 @media(max-width:820px){html body{background-attachment:scroll!important;background-size:auto 900px!important;background-repeat:repeat!important}.pb-panel{padding:16px}.pb-bay{border-width:8px 8px 0}.pb-roll{height:34vh}.pb-roll .pb-door{background-image:url(assets/shop-door-bay.jpg)}.pb{padding:18px 14px 40px}.pb-grid{grid-template-columns:minmax(0,1fr);gap:18px}.pb-left{display:contents}.pb-stage{position:sticky;top:68px;height:34vh;z-index:5}.pb-code{order:3;margin:0}.pb-line output{font-size:15px;padding:14px 10px}}
-.ps-bay{position:relative;aspect-ratio:7/4;width:100%;overflow:hidden;border:14px solid #2a2c33;border-bottom-width:0;border-radius:10px 10px 0 0;box-shadow:0 18px 50px #000;background:radial-gradient(ellipse at 50% 40%,#39404e,#0c0d11 74%)}
-.ps{max-width:max(560px,calc((100vh - 330px)*1.75));margin:0 auto}
-.ps .pb-stage{position:absolute;inset:0 0 auto;top:0!important;z-index:0;height:calc(100% - clamp(34px,5vw,58px))!important;border:0;border-radius:0;background:none}
-.ps-name{position:absolute;left:0;right:0;bottom:10px;z-index:1;text-align:center;pointer-events:none;font:400 clamp(22px,3.4vw,38px)/1.1 "Permanent Marker",Oswald,cursive;color:#fff;text-shadow:2px 2px 0 #000,0 0 14px #000}
-.ps .pb-sign{align-items:center}
-.pb #peek{background:#0c0d11;border-color:#0c0d11;color:#fff;padding:0 22px}.pb #peek:disabled{opacity:.55;cursor:default}
-.ps p{color:#e6e8ee;line-height:1.6;max-width:66ch;margin:18px 0 0}
-@media(max-width:820px){.ps-bay{aspect-ratio:900/737;border-width:8px 8px 0}.ps-bay .pb-door{background-image:url(assets/shop-door-bay.jpg)}}
 </style>
 <!-- NX-HEAD -->
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Open+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
@@ -92,13 +84,38 @@ body{margin:0}html body{background:#0b0c0f url(assets/shop-wall.jpg) center top/
 <!-- /NX-NAV -->
 
 <main class="pb" id="shop">
-<h1>The paint shop is coming</h1>
-<p class="lede">Season 2 of Fight Night lets you design the robot that fights for you. Here's a look inside before the doors open.</p>
-<section class="ps" aria-label="A look inside the paint shop">
-<div class="ps-bay"><div class="pb-stage" id="stage"></div><div class="ps-name" id="name" aria-live="off"></div><div class="pb-door" id="door" role="img" aria-label="Garage door with NERDS graffiti"></div></div>
-<div class="pb-sign"><strong>Coming soon</strong><span id="when">Opens Monday, January 4 at 12 AM Eastern</span><button type="button" id="peek" disabled>Look inside</button></div>
-<p>Pick your colors, finish and pattern, or go with a flag. Save a design any time, and your robot wears it once you reach training level 5. Fight Night is every Friday at noon Eastern on <a href="https://twitch.tv/nerdsllc">Twitch</a>.</p>
+<h1>Paint your bot</h1>
+<p class="lede" id="lede">This is the robot that fights for you on Fight Night. Pick the paint, copy your code, and paste it in <a href="https://twitch.tv/nerdsllc">Twitch chat</a>.</p>
+<section class="pb-shut" aria-labelledby="shut">
+<div class="pb-bay"><div class="pb-door" role="img" aria-label="Closed garage door with NERDS graffiti"></div></div>
+<div class="pb-sign"><strong id="shut">Paint shop closed</strong><span id="when">Opens Monday at 12 AM Eastern</span></div>
+<p>The shop shuts every Friday at 11:30 AM Eastern so nobody repaints during Fight Night. Your saved design stays on your robot. Fights start Friday at noon Eastern on <a href="https://twitch.tv/nerdsllc">Twitch</a>.</p>
 </section>
+<div class="pb-grid">
+<div class="pb-roll" aria-hidden="true"><div class="pb-door" id="door"></div></div>
+<div class="pb-left">
+<div class="pb-stage" id="stage"><div class="pb-msg" id="msg">Loading your robot...</div></div>
+<div class="pb-code"><p>Paste this in Twitch chat to save your design:</p>
+<div class="pb-line"><output id="code"></output><button type="button" id="copy">Copy</button></div></div>
+</div>
+<div id="controls" class="pb-panel">
+<fieldset><legend>Part to paint</legend><div class="pb-row" id="parts"></div></fieldset>
+<fieldset><legend id="cl">Color</legend><div class="sw" id="colors"></div></fieldset>
+<fieldset><legend>Finish</legend><div class="pb-row" id="finish"></div></fieldset>
+<fieldset><legend>Pattern <span id="pnote"></span></legend><div class="pb-row" id="patterns"></div></fieldset>
+<div class="pb-row"><button type="button" id="rand">Surprise me</button><button type="button" id="reset">Start over</button></div>
+</div>
+</div>
+<section class="pb-rules pb-panel"><h2>Shop rules</h2>
+<ul>
+<li>You get <strong>two changes a week</strong>. They reset Monday at 12 AM Eastern.</li>
+<li>The shop closes <strong>Friday at 11:30 AM Eastern</strong>, before Fight Night, and opens again Monday.</li>
+<li>You can save a design at any level. Your robot wears it once you reach <strong>training level 5</strong>.</li>
+<li>Drop below level 5 and the paint comes off. Your design stays saved for when you get back.</li>
+<li>Reach <strong>level 10</strong> once and the paint is yours for good.</li>
+<li>If both robots in a fight are close in color, one wears a standard look so you can tell them apart.</li>
+</ul>
+<p>To train, watch 30 minutes in a week, then type <code>!train</code> in Twitch chat, once a stream and up to 3 times a week. Type <code>!paint</code> to check your design, or <code>!paint off</code> to remove it.</p></section>
 </main>
 <script type="module">
 // BOT PAINT CODEC (2026-12-30). The SAME text is pasted into bot.html and bot.js by make.py: edit it here only, then rerun make.py.
@@ -143,16 +160,59 @@ const SHOP = (() => {
   return { open: (t = Date.now()) => mins(t) < CLOSE };
 })();
 
-const $ = (id) => document.getElementById(id), door = $('door'), OPENS = Date.UTC(2027, 0, 4, 5);   // Mon Jan 4 2027, 12 AM Eastern
-function sign() { const m = Math.ceil((OPENS - Date.now()) / 60000), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), n = (x, w) => x + ' ' + w + (x === 1 ? '' : 's');
-  $('when').textContent = m > 0 ? 'Opens Monday, January 4 at 12 AM Eastern (' + (d ? n(d, 'day') + ' ' : '') + (d || h ? n(h, 'hour') : n(m, 'minute')) + ')' : 'Doors open any minute. Refresh the page.'; }
-sign(); setInterval(sign, 15000);
-// main, panels, trim, eyes, joints, gloves, finish, pattern, pattern color 1, pattern color 2
-const LOOKS = [['Pick a color', [12, 21, 3, 26, 23, 13, 0, 0, 23, 20]], ['Go chrome', [5, 23, 1, 1, 23, 1, 4, 0, 23, 20]], ['Stripes', [6, 23, 23, 1, 23, 23, 3, 1, 23, 20]], ['Camo', [9, 23, 10, 3, 23, 10, 1, 2, 10, 25]],
-  ['Checker', [20, 23, 1, 1, 23, 1, 3, 3, 23, 20]], ['Dots', [15, 23, 18, 6, 23, 18, 3, 4, 18, 20]], ['Fly your flag', [14, 20, 0, 26, 23, 13, 3, 5, 0, 20]], ['Canada', [1, 20, 1, 3, 23, 1, 0, 10, 23, 20]], ['Make it yours', [17, 23, 7, 7, 23, 7, 2, 1, 7, 20]]];
-let v = [...LOOKS[0][1]], paint3d = () => {};
+const $ = (id) => document.getElementById(id);
+// ---------- the garage door ----------
+const local = ['localhost', '127.0.0.1'].includes(location.hostname), force = local && new URLSearchParams(location.search).get('shop');   // ?shop=open|closed works on the test copy only
+const isOpen = () => force ? force === 'open' : SHOP.open(), OPEN = isOpen(), door = $('door');
+function sign() {   // time left until the shop opens
+  let t = Math.floor(Date.now() / 60000) * 60000, end = t; while (!SHOP.open(end) && end - t < 5 * 864e5) end += 1800000 - end % 1800000;
+  const m = Math.round((end - t) / 60000), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+  $('when').textContent = 'Opens Monday at 12 AM Eastern' + (m > 0 ? ' (' + (d ? d + (d === 1 ? ' day ' : ' days ') : '') + (d || h ? h + ' hr' : m + ' min') + ')' : '');
+}
+function shut() { $('shop').classList.add('closed'); $('lede').textContent = 'This is where you design the robot that fights for you on Fight Night.'; sign(); }
+if (!OPEN) shut();
+setInterval(() => {
+  if (isOpen() === OPEN) { if (!OPEN) sign(); return; }
+  if (!OPEN) return location.reload();
+  if ($('shop').classList.contains('closed')) return sign();
+  door.classList.remove('up'); setTimeout(shut, 2700);   // closing time while someone is painting: the door comes down
+}, 15000);
+const PART = ['Armor', 'Panels', 'Trim', 'Eyes', 'Joints', 'Gloves'];
+const START = [12, 21, 3, 26, 23, 13, 0, 0, 23, 20];
+const STARS = { 5: { 0: 14, 1: 20, 2: 0, 8: 0, 9: 20 }, 6: { 0: 20, 1: 20, 2: 0, 5: 0 }, 7: { 0: 14, 1: 20, 2: 0, 5: 0 }, 8: { 0: 14, 1: 20, 2: 0, 5: 20 }, 9: { 0: 5, 1: 2, 2: 2, 5: 2 }, 10: { 0: 1, 1: 20, 2: 1, 5: 1 } };   // a flag brings its own colors; they can still be changed
+const KEY = 'nerds-bot-paint';
+let v = null, part = 0, paint3d = () => {};
+const hashCode = BP.decode(location.hash.slice(1));
+try { v = hashCode || BP.decode(localStorage.getItem(KEY)); } catch { v = hashCode; }
+v = v || [...START];
+const slots = () => { const p = v[7], l = PART.map((n, i) => [i, n]); if (p >= 1 && p <= 5) l.push([8, p === 5 ? 'Stripe color' : 'Pattern color']); if (p === 2 || p === 5) l.push([9, p === 5 ? 'Star color' : 'Pattern color 2']); return l; };
+const btn = (box, label, on, fn, dot) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', on); if (dot) { const i = document.createElement('i'); i.style.background = dot; b.append(i); } b.append(label); b.onclick = fn; box.append(b); return b; };
+function draw() {
+  if (!slots().some(([i]) => i === part)) part = 0;
+  const f = document.activeElement, keep = f && f.closest && f.closest('#controls') ? [f.parentElement.id, [...f.parentElement.children].indexOf(f)] : null;
+  for (const id of ['parts', 'colors', 'finish', 'patterns']) $(id).textContent = '';
+  slots().forEach(([i, n]) => btn($('parts'), n, i === part, () => { part = i; draw(); }, BP.COLORS[v[i]][1]));
+  $('cl').textContent = slots().find(([i]) => i === part)[1] + ' color: ' + BP.COLORS[v[part]][0]; $('cl').textContent = $('cl').textContent.replace('color color', 'color');
+  BP.COLORS.forEach(([n, h], i) => { if (i === BP.EYES_ONLY && part !== 3) return; const b = btn($('colors'), '', v[part] === i, () => { v[part] = i; draw(); }); b.style.background = h; b.title = n; b.setAttribute('aria-label', n); });
+  BP.FINISH.forEach((n, i) => btn($('finish'), n[0].toUpperCase() + n.slice(1), v[6] === i, () => { v[6] = i; draw(); }));
+  BP.PATTERNS.forEach(([n], i) => btn($('patterns'), n, v[7] === i, () => { v[7] = i; Object.entries(STARS[i] || {}).forEach(([k, c]) => { v[k] = c; }); draw(); }));
+  $('pnote').textContent = v[7] > 4 ? 'Flags set their own colors. You can still change them.' : '';
+  if (keep) { const b = $(keep[0]) && $(keep[0]).children[keep[1]]; if (b) b.focus({ preventScroll: true }); }
+  const c = BP.encode(v); $('code').textContent = '!paint ' + c; $('copy').textContent = 'Copy';
+  try { localStorage.setItem(KEY, c); } catch {}
+  paint3d();
+}
+$('copy').onclick = async () => {
+  const t = $('code').textContent; let ok = false;
+  try { await navigator.clipboard.writeText(t); ok = true; } catch { const r = document.createRange(); r.selectNodeContents($('code')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); try { ok = document.execCommand('copy'); } catch {} }
+  $('copy').textContent = ok ? 'Copied' : 'Select + copy';
+};
+$('reset').onclick = () => { v = [...START]; part = 0; draw(); };
+$('rand').onclick = () => { const r = (n) => Math.random() * n | 0; v = v.map((_, i) => i === 6 ? r(5) : i === 7 ? r(5) : r(i === 3 ? 27 : 26)); while (v[8] === v[0]) v[8] = r(26); draw(); };
+draw();
+
 // ---------- the real fight robot, painted the way the fight engine paints it (FightPaint.cs) ----------
-try {
+if (OPEN) try {
   const T = await import('./assets/three.module.min.js');
   const buf = await (await fetch('assets/fight-bot.bin')).arrayBuffer(), hl = new DataView(buf).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), O = 4 + hl;
   const WHOLE = ['ca'];   // flags painted as a whole-body picture (same file as the fight engine)
@@ -198,24 +258,15 @@ try {
   const FIN = { chrome: (s) => [s === 'dark' ? .5 : .95, .9], matte: (s) => [.05, s === 'second' ? .45 : .3], satin: (s) => [.12, s === 'dark' ? .4 : .55], gloss: (s) => [s === 'second' ? .7 : .15, s === 'dark' ? .5 : .86], metal: (s) => [s === 'main' || s === 'glove' ? .55 : s === 'second' ? .9 : .35, s === 'dark' ? .5 : .78] };
   paint3d = () => { const sc = BP.scheme(v), on = sc.pattern === 'none' ? [] : sc.patslots.split(',');
     for (const s of BP.SLOTS) { const m = mats[s]; if (s === 'glow') { m.color.set(sc.glow); continue; } const map = on.includes(s) ? tex(sc, sc[s]) : null; if (!!map !== !!m.map) m.needsUpdate = true; m.map = map; m.color.set(map ? '#ffffff' : sc[s]); const [me, sm] = FIN[sc.finish](s); m.metalness = me; m.roughness = 1 - sm; } };
-  paint3d(); const box = $('stage'), cv = R.domElement; box.append(cv); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Your robot. Drag to turn it.');
+  paint3d(); $('msg').remove(); const box = $('stage'), cv = R.domElement; box.append(cv); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Your robot. Drag to turn it.');
   const size = () => { const w = box.clientWidth, h = box.clientHeight; R.setSize(w, h, false); cam.aspect = w / h; const d = Math.max(tall * 1.12, 1.15 / cam.aspect) / 2 / Math.tan(Math.PI / 12) + .35; cam.position.set(0, mid + .15, d); cam.lookAt(0, mid, 0); cam.updateProjectionMatrix(); }; new ResizeObserver(size).observe(box); size();
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches, fixed = new URLSearchParams(location.search).get('turn'); let yaw = fixed !== null ? +fixed : .35, drag = null, idle = 0, last = performance.now();
   cv.onpointerdown = (e) => { drag = e.clientX; cv.setPointerCapture(e.pointerId); }; cv.onpointermove = (e) => { if (drag !== null) { yaw += (e.clientX - drag) * .01; drag = e.clientX; idle = 0; } }; cv.onpointerup = cv.onpointercancel = () => { drag = null; };
-  R.setAnimationLoop((t) => { const dt = Math.min(.1, (t - last) / 1000); last = t; idle += dt; if (!still && fixed === null && drag === null && idle > 1.5) yaw += (.75 * Math.sin(t / 1300) - yaw) * Math.min(1, dt * 3); bot.rotation.y = yaw; R.render(S, cam); });
-  const show = (i) => { $('name').textContent = LOOKS[i][0]; v = [...LOOKS[i][1]]; paint3d(); }, wait = (ms) => new Promise((f) => setTimeout(f, ms));
-  for (const [, l] of LOOKS) { v = [...l]; paint3d(); R.render(S, cam); await wait(0); }   // paint every look behind the shut door, so nothing stutters once it is up
-  let again = 0;
-  const seen = () => document.hidden ? new Promise((f) => document.addEventListener('visibilitychange', () => f(), { once: true })) : null;   // hidden tab: wait until they look
-  async function peek() {   // door up, a run through the paint, door down, 5 s shut, and again (loops, Mike 12-31)
-    clearTimeout(again); $('peek').disabled = true; $('peek').textContent = 'Look inside'; show(0); yaw = .35; idle = 9; await wait(900); door.classList.add('up'); await wait(2900);
-    for (let i = 1; i < LOOKS.length; i++) { show(i); await wait(1500); }
-    await wait(700); door.classList.remove('up'); await wait(2500); $('peek').disabled = false; $('peek').textContent = 'Look again'; window.peeks = (window.peeks || 0) + 1;
-    again = setTimeout(async () => { await seen(); if (!$('peek').disabled) peek(); }, 5000);
-  }
-  $('peek').onclick = peek; window.botReady = true;
-  await seen(); peek();
-} catch (e) { console.error(e); $('peek').hidden = true; window.botReady = true; }   // no 3D on this device: the shut door and the date still work
+  R.setAnimationLoop((t) => { const dt = Math.min(.1, (t - last) / 1000); last = t; idle += dt; if (!still && fixed === null && drag === null && idle > 1.5) yaw += dt * .45; bot.rotation.y = yaw; R.render(S, cam); });
+  setTimeout(() => door.classList.add('up'), 900);   // hold a beat so they see the tag, then roll up
+   window.botReady = true;
+} catch (e) { console.error(e); const m = $('msg'); door.classList.add('up'); if (m) m.textContent = 'The 3D view will not run on this device. Your picks and your code still work.'; }
+if (!OPEN) window.botReady = true;
 </script>
 <!-- NX-CTA -->
 <section class="nx-cta"><h2>Got a tech problem?</h2>
