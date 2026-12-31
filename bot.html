@@ -205,14 +205,16 @@ try {
   R.setAnimationLoop((t) => { const dt = Math.min(.1, (t - last) / 1000); last = t; idle += dt; if (!still && fixed === null && drag === null && idle > 1.5) yaw += (.75 * Math.sin(t / 1300) - yaw) * Math.min(1, dt * 3); bot.rotation.y = yaw; R.render(S, cam); });
   const show = (i) => { $('name').textContent = LOOKS[i][0]; v = [...LOOKS[i][1]]; paint3d(); }, wait = (ms) => new Promise((f) => setTimeout(f, ms));
   for (const [, l] of LOOKS) { v = [...l]; paint3d(); R.render(S, cam); await wait(0); }   // paint every look behind the shut door, so nothing stutters once it is up
-  async function peek() {   // door up, a run through the paint, door down
-    $('peek').disabled = true; $('peek').textContent = 'Look inside'; show(0); yaw = .35; idle = 9; await wait(900); door.classList.add('up'); await wait(2900);
+  let again = 0;
+  const seen = () => document.hidden ? new Promise((f) => document.addEventListener('visibilitychange', () => f(), { once: true })) : null;   // hidden tab: wait until they look
+  async function peek() {   // door up, a run through the paint, door down, 5 s shut, and again (loops, Mike 12-31)
+    clearTimeout(again); $('peek').disabled = true; $('peek').textContent = 'Look inside'; show(0); yaw = .35; idle = 9; await wait(900); door.classList.add('up'); await wait(2900);
     for (let i = 1; i < LOOKS.length; i++) { show(i); await wait(1500); }
     await wait(700); door.classList.remove('up'); await wait(2500); $('peek').disabled = false; $('peek').textContent = 'Look again'; window.peeks = (window.peeks || 0) + 1;
+    again = setTimeout(async () => { await seen(); if (!$('peek').disabled) peek(); }, 5000);
   }
   $('peek').onclick = peek; window.botReady = true;
-  if (document.hidden) await new Promise((f) => document.addEventListener('visibilitychange', f, { once: true }));   // opened in a background tab: wait until they look
-  peek();
+  await seen(); peek();
 } catch (e) { console.error(e); $('peek').hidden = true; window.botReady = true; }   // no 3D on this device: the shut door and the date still work
 </script>
 <!-- NX-CTA -->
