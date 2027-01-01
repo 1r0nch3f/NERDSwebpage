@@ -89,7 +89,7 @@ body{margin:0}html body{background:#0b0c0f url(assets/shop-wall.jpg) center top/
 <p class="lede" id="lede">This is the robot that fights for you on Fight Night. Pick the paint, copy your code, and paste it in <a href="https://twitch.tv/nerdsllc">Twitch chat</a>.</p>
 <section class="pb-shut" aria-labelledby="shut">
 <div class="pb-bay"><div class="pb-door" role="img" aria-label="Closed garage door with NERDS graffiti"></div></div>
-<div class="pb-sign"><strong id="shut">Paint shop closed</strong><span id="when">Opens Monday at 12 AM Eastern</span></div>
+<div class="pb-sign"><strong id="shut">Paint shop closed</strong><span id="when">Opens Friday at 4 PM Eastern</span></div>
 <p>The shop shuts every Friday at 11:30 AM Eastern so nobody repaints during Fight Night. Your saved design stays on your robot. Fights start Friday at noon Eastern on <a href="https://twitch.tv/nerdsllc">Twitch</a>.</p>
 </section>
 <div class="pb-grid">
@@ -113,7 +113,7 @@ body{margin:0}html body{background:#0b0c0f url(assets/shop-wall.jpg) center top/
 <section class="pb-rules pb-panel"><h2>Shop rules</h2>
 <ul>
 <li>You get <strong>two changes a week</strong>. They reset Monday at 12 AM Eastern.</li>
-<li>The shop closes <strong>Friday at 11:30 AM Eastern</strong>, before Fight Night, and opens again Monday.</li>
+<li>The shop closes <strong>Friday at 11:30 AM Eastern</strong>, before Fight Night, and opens again at <strong>4 PM Eastern</strong>.</li>
 <li><strong>Twitch subscribers</strong> wear their paint at any level. Everyone else can save a design now and wears it from <strong>training level 5</strong>.</li>
 <li><strong>Subscribers get all 15 stickers.</strong> Any tier counts, and so does a gifted sub. If your sub runs out, those stickers come off until you subscribe again.</li>
 <li><strong>Not subscribed?</strong> Use the Bot Sticker Power-up on Twitch (<strong>300 Bits</strong>), then paste your code. That sticker is yours for good, at any level. Without a sub or level 5 it goes on a standard-color robot.</li>
@@ -166,13 +166,13 @@ const BP = (() => {
   };
   return { A, SLOTS, COLORS, EYES_ONLY, FINISH, PATTERNS, STICKERS, SPOTS, encode, decode, scheme };
 })();
-// PAINT SHOP HOURS (Mike 2026-12-30): open Monday 12 AM to Friday 11:30 AM Eastern, so nobody repaints around Fight Night. Shared by the page and the bot.
+// PAINT SHOP HOURS (Mike 2027-01-01): shut Friday 11:30 AM to 4 PM Eastern, so nobody repaints during Fight Night. Open the rest of the week. Shared by the page and the bot.
 const SHOP = (() => {
-  const CLOSE = 4 * 1440 + 11 * 60 + 30;   // minutes after Monday 12 AM ET
+  const CLOSE = 4 * 1440 + 11 * 60 + 30, REOPEN = 4 * 1440 + 16 * 60;   // minutes after Monday 12 AM ET
   const DAY = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
   const mins = (t) => { const g = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map((x) => [x.type, x.value])); return DAY[g.weekday] * 1440 + +g.hour * 60 + +g.minute; };
   const EARLY = [['2027-01-01T19:00:00Z', '2027-01-04T05:00:00Z']].map((w) => w.map((d) => Date.parse(d)));   // extra openings (Mike 2027-01-01: the card was over, no sense waiting for Monday)
-  return { open: (t = Date.now()) => mins(t) < CLOSE || EARLY.some(([from, to]) => t >= from && t < to) };
+  return { open: (t = Date.now()) => mins(t) < CLOSE || mins(t) >= REOPEN || EARLY.some(([from, to]) => t >= from && t < to) };
 })();
 
 const $ = (id) => document.getElementById(id);
@@ -182,7 +182,7 @@ const isOpen = () => force ? force === 'open' : SHOP.open(), OPEN = isOpen(), do
 function sign() {   // time left until the shop opens
   let t = Math.floor(Date.now() / 60000) * 60000, end = t; while (!SHOP.open(end) && end - t < 5 * 864e5) end += 1800000 - end % 1800000;
   const m = Math.round((end - t) / 60000), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
-  $('when').textContent = 'Opens Monday at 12 AM Eastern' + (m > 0 ? ' (' + (d ? d + (d === 1 ? ' day ' : ' days ') : '') + (d || h ? h + ' hr' : m + ' min') + ')' : '');
+  $('when').textContent = 'Opens Friday at 4 PM Eastern' + (m > 0 ? ' (' + (d ? d + (d === 1 ? ' day ' : ' days ') : '') + (d || h ? h + ' hr' : m + ' min') + ')' : '');
 }
 function shut() { $('shop').classList.add('closed'); $('lede').textContent = 'This is where you design the robot that fights for you on Fight Night.'; sign(); }
 if (!OPEN) shut();
