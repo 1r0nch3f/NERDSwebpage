@@ -171,7 +171,8 @@ const SHOP = (() => {
   const CLOSE = 4 * 1440 + 11 * 60 + 30;   // minutes after Monday 12 AM ET
   const DAY = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
   const mins = (t) => { const g = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map((x) => [x.type, x.value])); return DAY[g.weekday] * 1440 + +g.hour * 60 + +g.minute; };
-  return { open: (t = Date.now()) => mins(t) < CLOSE };
+  const EARLY = [['2027-01-01T19:00:00Z', '2027-01-04T05:00:00Z']].map((w) => w.map((d) => Date.parse(d)));   // extra openings (Mike 2027-01-01: the card was over, no sense waiting for Monday)
+  return { open: (t = Date.now()) => mins(t) < CLOSE || EARLY.some(([from, to]) => t >= from && t < to) };
 })();
 
 const $ = (id) => document.getElementById(id);
